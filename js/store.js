@@ -1,0 +1,121 @@
+// 앱 상태 저장 (localStorage, 바뀔 때마다 자동 저장) + 백업/복원
+
+import { DEFAULT_RATIO } from './logic/quiz-math.js';
+
+const KEY = 'ijun-todo-v1';
+export const DATA_VERSION = 1;
+const EVERYDAY = [0, 1, 2, 3, 4, 5, 6];
+
+let seq = 0;
+export const newId = (p = 't') => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+export function defaultRoutines() {
+  return [
+    { id: 'r1', title: '구몬 숙제', icon: '✏️', days: EVERYDAY, timer: 0, reps: 1 },
+    { id: 'r2', title: '그림일기', icon: '🎨', days: EVERYDAY, timer: 0, reps: 1 },
+    { id: 'r3', title: '책 소리 내서 읽기', icon: '📖', days: EVERYDAY, timer: 0, reps: 1 },
+    { id: 'r4', title: '영어책 읽기', icon: '🔤', days: EVERYDAY, timer: 0, reps: 1 },
+    { id: 'r5', title: '한 발 서기 (왼발 1분, 오른발 1분)', icon: '🦩', days: EVERYDAY, timer: 60, reps: 2, repNames: '왼발,오른발' },
+    { id: 'r6', title: '영양제 먹기', icon: '💊', days: EVERYDAY, timer: 0, reps: 1 },
+  ];
+}
+
+export function defaultState() {
+  return {
+    version: DATA_VERSION,
+    pin: null, // 처음 실행 때 정한다
+    sound: true,
+    character: 'auto', // auto: 넣은 이미지와 토리를 번갈아 / tori: 토리만
+    routines: defaultRoutines(),
+    todayTasks: [], // {id,title,icon,date,timer,reps}
+    checks: {}, // { 'YYYY-MM-DD': { taskId: 체크한 시각 } }
+    days: {}, // { 'YYYY-MM-DD': { todo: 시각, bonus: 시각 } } — 달력 기록
+    stickers: [], // {date, kind:'todo'|'bonus'|'manual', at}
+    wishes: [], // {id, text, date}
+    items: [], // {id, kind, date}
+    game: {
+      seconds: 90,
+      questions: 10,
+      pass: 8,
+      mathRatio: { ...DEFAULT_RATIO },
+      englishShare: 50, // '섞기'에서 영어 비율(%)
+      lastTheme: 'monster',
+      lastSubject: 'math',
+    },
+    english: {
+      words: [], // 이번 주 단어 {en, ko, emoji}
+      sentences: [], // 직접 넣은 문장 {text, answer, options[], ko}
+      phrases: [], // 따라 말하기 문장 [en, ko]
+      useDefaults: true,
+    },
+    speakLog: {}, // { 'YYYY-MM-DD': 따라 말한 횟수 }
+  };
+}
+
+/** 옛 데이터나 빠진 항목을 기본값으로 채운다 */
+export function migrate(s) {
+  const d = defaultState();
+  return {
+    ...d,
+    ...s,
+    version: DATA_VERSION,
+    game: { ...d.game, ...(s.game || {}), mathRatio: { ...d.game.mathRatio, ...(s.game?.mathRatio || {}) } },
+    english: { ...d.english, ...(s.english || {}) },
+  };
+}
+
+let state = null;
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    state = raw ? migrate(JSON.parse(raw)) : defaultState();
+  } catch (e) {
+    console.error('저장된 데이터를 읽지 못했어요', e);
+    state = defaultState();
+  }
+  return state;
+}
+
+export const get = () => state;
+
+export function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch (e) {
+    console.error('저장 실패', e);
+  }
+}
+
+/** 상태를 바꾸고 바로 저장 */
+export function update(fn) {
+  const r = fn(state);
+  save();
+  return r;
+}
+
+export function exportJSON() {
+  return JSON.stringify({ app: 'ijun-todo', exportedAt: new Date().toISOString(), state }, null, 2);
+}
+
+export function parseBackup(text) {
+  const o = JSON.parse(text);
+  const s = o && o.state ? o.state : o;
+  if (!s || !Array.isArray(s.routines) || !Array.isArray(s.stickers)) {
+    throw new Error('이 앱의 백업 파일이 아니에요.');
+  }
+  return migrate(s);
+}
+
+export function importJSON(text) {
+  state = parseBackup(text);
+  save();
+  return state;
+}
+
+/** 브라우저가 저장 공간을 정리할 때 지우지 않도록 요청 */
+export async function requestPersist() {
+  try {
+    if (navigator.storage?.persist) await navigator.storage.persist();
+  } catch {}
+}

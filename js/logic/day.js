@@ -1,0 +1,90 @@
+// 날짜·할 일 규칙 (화면과 분리 — tests/day.test.js 에서 검사)
+
+export const UNDO_MS = 5000; // 아이가 체크를 취소할 수 있는 시간
+
+/** 기기 현지 시간 기준 'YYYY-MM-DD' */
+export function dateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function parseKey(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function addDays(key, n) {
+  const d = parseKey(key);
+  d.setDate(d.getDate() + n);
+  return dateKey(d);
+}
+
+/** 0=일 … 6=토 */
+export function weekday(key) {
+  return parseKey(key).getDay();
+}
+
+/** 그날 보여줄 할 일: 요일이 맞는 루틴 + 그날만 할 일 */
+export function tasksFor(state, key) {
+  const wd = weekday(key);
+  const routines = state.routines
+    .filter((t) => !t.days || t.days.length === 0 || t.days.includes(wd))
+    .map((t) => ({ ...t, kind: 'routine' }));
+  const once = state.todayTasks
+    .filter((t) => t.date === key)
+    .map((t) => ({ ...t, kind: 'once' }));
+  return [...routines, ...once];
+}
+
+/** 체크는 날짜별로 저장되므로 날짜가 바뀌면 자동으로 빈 상태(=리셋)가 된다 */
+export function checksFor(state, key) {
+  return state.checks[key] || {};
+}
+
+export function isChecked(state, key, id) {
+  return Boolean(checksFor(state, key)[id]);
+}
+
+export function isAllDone(state, key) {
+  const tasks = tasksFor(state, key);
+  if (tasks.length === 0) return false;
+  const c = checksFor(state, key);
+  return tasks.every((t) => c[t.id]);
+}
+
+export function progress(state, key) {
+  const tasks = tasksFor(state, key);
+  const c = checksFor(state, key);
+  return { done: tasks.filter((t) => c[t.id]).length, total: tasks.length };
+}
+
+export function check(state, key, id, now) {
+  if (!state.checks[key]) state.checks[key] = {};
+  if (state.checks[key][id]) return false;
+  state.checks[key][id] = now;
+  return true;
+}
+
+export function canUndo(checkedAt, now) {
+  return now - checkedAt < UNDO_MS;
+}
+
+/** 아이는 UNDO_MS 안에만 취소 가능. 부모(parent:true)는 언제든 */
+export function uncheck(state, key, id, now, { parent = false } = {}) {
+  const at = state.checks[key]?.[id];
+  if (!at) return false;
+  if (!parent && !canUndo(at, now)) return false;
+  delete state.checks[key][id];
+  return true;
+}
+
+/** 오래된 체크·지난 '오늘만 할 일' 정리 (달력 기록 state.days 는 남긴다) */
+export function pruneOld(state, today, keepDays = 60) {
+  const limit = addDays(today, -keepDays);
+  for (const k of Object.keys(state.checks)) {
+    if (k < limit) delete state.checks[k];
+  }
+  state.todayTasks = state.todayTasks.filter((t) => t.date >= limit);
+}

@@ -1,0 +1,243 @@
+// 홈: 오늘 할 일 체크
+
+import * as store from '../store.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS } from '../logic/day.js';
+import { awardTodo, revokeTodo, todayStatus, wishProgress } from '../logic/stickers.js';
+import { esc, delegate, koreanDate, toast } from '../ui/dom.js';
+import { characterHTML, setMood } from '../ui/character.js';
+import * as sound from '../ui/sound.js';
+import { runTimer } from '../ui/timer.js';
+import { celebrate } from '../ui/celebrate.js';
+import { pinPad } from '../ui/pinpad.js';
+import { unlockSettings } from './settings.js';
+
+const CHEERS_START = ['오늘 할 일을 시작해 볼까?', '이준아, 오늘도 화이팅!', '하나씩 해 보자!'];
+const CHEERS_MID = ['벌써 {n}개! 멋져!', '잘하고 있어!', '조금만 더 힘내!', '대단해, 계속 가 보자!'];
+
+let wrongPins = 0;
+let lockedUntil = 0;
+
+export default function home(root, ctx) {
+  const k = ctx.today();
+  let undoTimer = null;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  function bubbleText() {
+    const { done, total } = progress(store.get(), k);
+    if (total === 0) return '오늘은 할 일이 없어! 신나게 놀자!';
+    if (done === total) return '오늘 할 일 끝! 최고야!';
+    if (done === 0) return pick(CHEERS_START);
+    return pick(CHEERS_MID).replace('{n}', done);
+  }
+
+  function cardHTML(t, checks, now) {
+    const at = checks[t.id];
+    const undo = at && canUndo(at, now);
+    return `<div class="task ${at ? 'done' : ''}" data-act="task" data-id="${esc(t.id)}" role="button" tabindex="0">
+      <span class="task-icon">${esc(t.icon || '⭐')}</span>
+      <span class="task-title">${esc(t.title)}${t.kind === 'once' ? '<small>오늘만</small>' : ''}</span>
+      ${t.timer && !at ? `<button class="task-timer" data-act="timer" data-id="${esc(t.id)}">⏱ ${t.timer >= 60 ? t.timer / 60 + '분' : t.timer + '초'}${t.reps > 1 ? ` ×${t.reps}` : ''}</button>` : ''}
+      ${undo ? `<button class="task-undo" data-act="undo" data-id="${esc(t.id)}">되돌리기 <b data-undo-at="${at}"></b></button>` : ''}
+      <span class="task-check">${at ? '✔' : ''}</span>
+    </div>`;
+  }
+
+  function paint() {
+    const s = store.get();
+    const tasks = tasksFor(s, k);
+    const checks = checksFor(s, k);
+    const now = Date.now();
+    const { done, total } = progress(s, k);
+    const st = todayStatus(s, k);
+    const wp = wishProgress(s);
+    const pct = total ? Math.round((done / total) * 100) : 0;
+
+    root.innerHTML = `<div class="home">
+      <aside class="home-side">
+        <div class="home-date">${koreanDate(k)}</div>
+        <div class="buddy">
+          <div class="bubble">${esc(bubbleText())}</div>
+          ${characterHTML(total && done === total ? 'happy' : 'cheer', 'buddy-char')}
+        </div>
+        <div class="today-stickers" aria-label="오늘 받은 스티커">
+          <div class="ts-label">오늘 스티커</div>
+          <div class="ts-slots">
+            <span class="ts ${st.todo ? 'on' : ''}" title="할 일 다 하기">${st.todo ? '⭐' : '☆'}<small>할 일</small></span>
+            <span class="ts ${st.bonus ? 'on' : ''}" title="보너스 게임">${st.bonus ? '🏅' : '☆'}<small>게임</small></span>
+          </div>
+          <div class="ts-wish">🎟 소원권까지 <b>${wp.inNext}</b> / 5${wp.available ? ` · 소원권 <b>${wp.available}</b>장!` : ''}</div>
+        </div>
+        <nav class="home-nav">
+          <button class="nav-btn game" data-act="go" data-to="game"><span>🎮</span>보너스 게임</button>
+          <button class="nav-btn eng" data-act="go" data-to="english"><span>🔤</span>영어 놀이</button>
+          <button class="nav-btn board" data-act="go" data-to="board"><span>⭐</span>스티커판</button>
+        </nav>
+      </aside>
+      <main class="home-main">
+        <header class="home-head">
+          <div class="progress-wrap">
+            <div class="progress-text"><b>${done}</b> / ${total} 했어요</div>
+            <div class="progress"><i style="width:${pct}%"></i></div>
+          </div>
+          <button class="icon-btn" data-act="sound" aria-label="효과음 켜기/끄기">${s.sound ? '🔊' : '🔇'}</button>
+          <button class="icon-btn lock" data-hold="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
+        </header>
+        <div class="tasks ${tasks.length > 6 ? 'many' : ''}">
+          ${tasks.length ? tasks.map((t) => cardHTML(t, checks, now)).join('') : '<div class="empty">오늘은 할 일이 없어요 🎉<br><small>엄마가 설정에서 할 일을 넣어 줄 거예요</small></div>'}
+        </div>
+      </main>
+    </div>`;
+    tickUndo();
+  }
+
+  function tickUndo() {
+    const now = Date.now();
+    let any = false;
+    for (const b of root.querySelectorAll('[data-undo-at]')) {
+      const left = Math.ceil((+b.dataset.undoAt + UNDO_MS - now) / 1000);
+      if (left <= 0) b.closest('.task-undo')?.remove();
+      else {
+        b.textContent = left;
+        any = true;
+      }
+    }
+    clearTimeout(undoTimer);
+    if (any) undoTimer = setTimeout(tickUndo, 250);
+  }
+
+  async function doCheck(id) {
+    const now = Date.now();
+    const changed = store.update((s) => check(s, k, id, now));
+    if (!changed) return;
+    sound.play('check');
+    const s = store.get();
+    let gotSticker = false;
+    let newWish = false;
+    if (isAllDone(s, k)) {
+      const before = wishProgress(s).earned;
+      gotSticker = store.update((st) => awardTodo(st, k, now));
+      newWish = wishProgress(store.get()).earned > before;
+    }
+    paint();
+    const card = root.querySelector(`.task[data-id="${CSS.escape(id)}"]`);
+    card?.classList.add('just');
+    setMood(root.querySelector('.buddy'), 'happy');
+    if (gotSticker) {
+      await new Promise((r) => setTimeout(r, 450));
+      const rewards = ['<span class="rw-icon">⭐</span> 칭찬스티커 1개!'];
+      if (newWish) rewards.push('<span class="rw-icon">🎟</span> 소원권이 생겼어! 엄마아빠한테 보여 줘!');
+      const st = todayStatus(store.get(), k);
+      const v = await celebrate({
+        title: '오늘 할 일 다 했다!',
+        sub: '이준이 최고! 정말 멋져!',
+        rewards,
+        buttons: st.bonus
+          ? [{ label: '좋아!', value: 'ok', cls: 'primary' }]
+          : [
+              { label: '좋아!', value: 'ok' },
+              { label: '🎮 보너스 게임 하러 가기', value: 'game', cls: 'primary' },
+            ],
+      });
+      if (v === 'game') return ctx.go('game');
+      paint();
+    }
+  }
+
+  function doUndo(id) {
+    const now = Date.now();
+    const ok = store.update((s) => {
+      const r = uncheck(s, k, id, now);
+      if (r) revokeTodo(s, k, now);
+      return r;
+    });
+    if (ok) {
+      sound.play('undo');
+      paint();
+    }
+  }
+
+  async function openSettings() {
+    if (Date.now() < lockedUntil) {
+      toast('잠깐 쉬었다가 다시 해 주세요');
+      return;
+    }
+    const pin = await pinPad({
+      title: '부모님 확인',
+      sub: '비밀번호 4자리를 눌러 주세요',
+      check: (p) => {
+        if (p === store.get().pin) return true;
+        wrongPins++;
+        if (wrongPins >= 5) {
+          lockedUntil = Date.now() + 60_000;
+          wrongPins = 0;
+        }
+        return false;
+      },
+    });
+    if (pin) {
+      wrongPins = 0;
+      unlockSettings();
+      ctx.go('settings');
+    }
+  }
+
+  // 🔒 길게 누르기 (1초) — 아이가 실수로 열지 않게
+  let holdT = null;
+  const onDown = (e) => {
+    const b = e.target.closest('[data-hold=lock]');
+    if (!b) return;
+    b.classList.add('holding');
+    holdT = setTimeout(() => {
+      b.classList.remove('holding');
+      openSettings();
+    }, 1000);
+  };
+  const onUp = () => {
+    clearTimeout(holdT);
+    root.querySelector('.holding')?.classList.remove('holding');
+  };
+  root.addEventListener('pointerdown', onDown);
+  root.addEventListener('pointerup', onUp);
+  root.addEventListener('pointerleave', onUp, true);
+  root.addEventListener('pointercancel', onUp);
+
+  const off = delegate(root, {
+    task(t, e) {
+      if (e.target.closest('button')) return;
+      const id = t.dataset.id;
+      const s = store.get();
+      if (checksFor(s, k)[id]) {
+        if (!canUndo(checksFor(s, k)[id], Date.now())) toast('이미 했어요! 👍');
+        return;
+      }
+      doCheck(id);
+    },
+    undo: (b) => doUndo(b.dataset.id),
+    async timer(b) {
+      const t = tasksFor(store.get(), k).find((x) => x.id === b.dataset.id);
+      if (!t) return;
+      if (await runTimer(t)) doCheck(t.id);
+    },
+    go(b) {
+      sound.play('tap');
+      ctx.go(b.dataset.to);
+    },
+    sound() {
+      store.update((s) => (s.sound = !s.sound));
+      sound.play('tap');
+      paint();
+    },
+    lock() {},
+  });
+
+  paint();
+  return () => {
+    off();
+    clearTimeout(undoTimer);
+    clearTimeout(holdT);
+    root.removeEventListener('pointerdown', onDown);
+    root.removeEventListener('pointerup', onUp);
+    root.removeEventListener('pointerleave', onUp, true);
+    root.removeEventListener('pointercancel', onUp);
+  };
+}

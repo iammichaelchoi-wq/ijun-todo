@@ -1,0 +1,607 @@
+// 부모 설정 (비밀번호로 잠김)
+
+import * as store from '../store.js';
+import { newId } from '../store.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone } from '../logic/day.js';
+import { wishProgress, adjustManual, useWish, awardTodo, PER_WISH } from '../logic/stickers.js';
+import { DEFAULT_RATIO } from '../logic/quiz-math.js';
+import { WORDS, PHRASES } from '../data/words.js';
+import { SENTENCES } from '../data/sentences.js';
+import { PRESETS, ICONS } from '../data/icons.js';
+import { esc, delegate, modal, confirmBox, toast, dayName, download, koreanDate } from '../ui/dom.js';
+import { choosePin } from '../ui/pinpad.js';
+import { toriSVG, TORI_MOODS } from '../ui/tori.js';
+import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS } from '../ui/character.js';
+import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
+import { ITEMS } from './play.js';
+
+let unlocked = false;
+export const unlockSettings = () => (unlocked = true);
+
+const TABS = [
+  ['tasks', '📝 할 일'],
+  ['checks', '✅ 오늘 체크'],
+  ['stickers', '⭐ 스티커·소원'],
+  ['game', '🎮 게임'],
+  ['english', '🔤 영어'],
+  ['character', '🐱 캐릭터'],
+  ['backup', '💾 백업·비밀번호'],
+];
+const TIMER_OPTS = [0, 30, 60, 120, 180, 300];
+const timerLabel = (s) => (s === 0 ? '없음' : s < 60 ? `${s}초` : `${s / 60}분`);
+const MOOD_KO = { all: '모든 상황', happy: '기뻐하기', cheer: '응원하기', think: '생각하기', sad: '아쉬워하기' };
+
+export default function settings(root, ctx, args) {
+  if (!unlocked) {
+    ctx.go('home');
+    return;
+  }
+  let tab = TABS.some(([id]) => id === args[0]) ? args[0] : 'tasks';
+  let addTarget = 'routine'; // 프리셋을 어디에 추가할지
+  const k = ctx.today();
+
+  // ───────── 할 일 ─────────
+  function tasksTab() {
+    const s = store.get();
+    const once = s.todayTasks.filter((t) => t.date >= k).sort((a, b) => a.date.localeCompare(b.date));
+    const daysText = (d) => (!d || d.length === 7 || d.length === 0 ? '매일' : d.slice().sort().map(dayName).join('·'));
+    const row = (t, kind, i, n) => `<li class="set-row">
+      <span class="row-icon">${esc(t.icon)}</span>
+      <span class="row-main"><b>${esc(t.title)}</b>
+        <small>${kind === 'routine' ? daysText(t.days) : koreanDate(t.date)}${t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : ''}</small></span>
+      ${kind === 'routine' ? `<button class="mini" data-act="move" data-id="${t.id}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button>
+      <button class="mini" data-act="move" data-id="${t.id}" data-d="1" ${i === n - 1 ? 'disabled' : ''} aria-label="아래로">▼</button>` : ''}
+      <button class="mini" data-act="edit" data-kind="${kind}" data-id="${t.id}">수정</button>
+      <button class="mini del" data-act="del" data-kind="${kind}" data-id="${t.id}" aria-label="삭제">🗑</button>
+    </li>`;
+    return `
+      <section class="set-sec">
+        <h2>빠르게 추가</h2>
+        <div class="seg">
+          <button class="${addTarget === 'routine' ? 'on' : ''}" data-act="target" data-t="routine">매일 루틴에</button>
+          <button class="${addTarget === 'once' ? 'on' : ''}" data-act="target" data-t="once">오늘만 할 일에</button>
+        </div>
+        <div class="presets">${PRESETS.map((p, i) => `<button class="preset" data-act="preset" data-i="${i}"><span>${p.icon}</span>${esc(p.title)}</button>`).join('')}</div>
+        <button class="btn primary" data-act="new">＋ 직접 입력하기</button>
+      </section>
+      <section class="set-sec">
+        <h2>매일 루틴 <small>날짜가 바뀌면 체크가 새로 시작돼요</small></h2>
+        <ul class="set-list">${s.routines.map((t, i) => row(t, 'routine', i, s.routines.length)).join('') || '<li class="muted">없어요</li>'}</ul>
+      </section>
+      <section class="set-sec">
+        <h2>오늘만 할 일 <small>정한 날짜에만 나와요</small></h2>
+        <ul class="set-list">${once.map((t) => row(t, 'once')).join('') || '<li class="muted">없어요</li>'}</ul>
+      </section>`;
+  }
+
+  async function editTask(kind, existing) {
+    const t = existing ? { ...existing } : { title: '', icon: '⭐', days: [0, 1, 2, 3, 4, 5, 6], timer: 0, reps: 1, date: k };
+    const isNew = !existing;
+    const res = await modal(
+      `<h2>${isNew ? '할 일 추가' : '할 일 수정'}</h2>
+       ${isNew ? `<div class="seg"><label><input type="radio" name="kind" value="routine" ${kind === 'routine' ? 'checked' : ''}> 매일 루틴</label>
+         <label><input type="radio" name="kind" value="once" ${kind === 'once' ? 'checked' : ''}> 오늘만 할 일</label></div>` : ''}
+       <label class="fld">이름<input name="title" maxlength="40" value="${esc(t.title)}" placeholder="예: 줄넘기 100번"></label>
+       <div class="fld">아이콘 <span class="icon-now">${esc(t.icon)}</span>
+         <div class="icon-grid">${ICONS.map((ic) => `<button type="button" class="ic ${ic === t.icon ? 'on' : ''}" data-ic="${ic}">${ic}</button>`).join('')}</div></div>
+       <div class="fld only-routine">요일 <div class="days">${[1, 2, 3, 4, 5, 6, 0]
+         .map((d) => `<label class="day"><input type="checkbox" name="day" value="${d}" ${!t.days || t.days.includes(d) ? 'checked' : ''}><span>${dayName(d)}</span></label>`)
+         .join('')}</div></div>
+       <label class="fld only-once">날짜<input type="date" name="date" value="${esc(t.date || k)}" min="${k}"></label>
+       <div class="fld row2">
+         <label>타이머 <select name="timer">${TIMER_OPTS.map((v) => `<option value="${v}" ${v === (t.timer || 0) ? 'selected' : ''}>${timerLabel(v)}</option>`).join('')}</select></label>
+         <label>횟수 <select name="reps">${[1, 2, 3].map((v) => `<option value="${v}" ${v === (t.reps || 1) ? 'selected' : ''}>${v}번</option>`).join('')}</select></label>
+         <label>이름(쉼표로) <input name="repNames" value="${esc(t.repNames || '')}" placeholder="예: 왼발,오른발"></label>
+       </div>`,
+      {
+        cls: 'wide',
+        buttons: [
+          { label: '취소', value: null },
+          {
+            label: '저장',
+            cls: 'primary',
+            collect(m) {
+              const f = (n) => m.querySelector(`[name=${n}]`);
+              const title = f('title').value.trim();
+              if (!title) {
+                toast('이름을 적어 주세요');
+                return false;
+              }
+              const k2 = m.querySelector('[name=kind]:checked')?.value || kind;
+              const days = [...m.querySelectorAll('[name=day]:checked')].map((x) => +x.value);
+              if (k2 === 'routine' && days.length === 0) {
+                toast('요일을 하나 이상 골라 주세요');
+                return false;
+              }
+              return {
+                kind: k2,
+                title,
+                icon: m.querySelector('.icon-now').textContent,
+                days,
+                date: f('date').value || k,
+                timer: +f('timer').value,
+                reps: +f('reps').value,
+                repNames: f('repNames').value.trim(),
+              };
+            },
+          },
+        ],
+        onMount(m) {
+          const sync = () => {
+            const k2 = m.querySelector('[name=kind]:checked')?.value || kind;
+            m.querySelector('.only-routine').hidden = k2 !== 'routine';
+            m.querySelector('.only-once').hidden = k2 !== 'once';
+          };
+          sync();
+          m.addEventListener('change', sync);
+          m.querySelector('.icon-grid').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-ic]');
+            if (!b) return;
+            m.querySelectorAll('.ic.on').forEach((x) => x.classList.remove('on'));
+            b.classList.add('on');
+            m.querySelector('.icon-now').textContent = b.dataset.ic;
+          });
+        },
+      },
+    );
+    if (!res) return;
+    store.update((s) => {
+      const base = { title: res.title, icon: res.icon, timer: res.timer, reps: res.reps, repNames: res.repNames };
+      if (existing) {
+        const list = kind === 'routine' ? s.routines : s.todayTasks;
+        const it = list.find((x) => x.id === existing.id);
+        Object.assign(it, base, kind === 'routine' ? { days: res.days } : { date: res.date });
+      } else if (res.kind === 'routine') s.routines.push({ id: newId('r'), ...base, days: res.days });
+      else s.todayTasks.push({ id: newId('o'), ...base, date: res.date });
+    });
+    paint();
+  }
+
+  // ───────── 오늘 체크 (부모는 언제든 고칠 수 있음) ─────────
+  function checksTab() {
+    const s = store.get();
+    const c = checksFor(s, k);
+    const list = tasksFor(s, k);
+    return `<section class="set-sec">
+      <h2>${koreanDate(k)} 체크 상태</h2>
+      <p class="help">아이는 체크한 뒤 5초 안에만 되돌릴 수 있어요. 잘못 체크된 것은 여기서 고쳐 주세요.<br>
+      (이미 받은 스티커는 자동으로 빠지지 않아요 — 필요하면 «스티커·소원» 에서 조정)</p>
+      <ul class="set-list">${list
+        .map(
+          (t) => `<li class="set-row"><span class="row-icon">${esc(t.icon)}</span><span class="row-main"><b>${esc(t.title)}</b></span>
+          <label class="switch"><input type="checkbox" data-act="pcheck" data-id="${t.id}" ${c[t.id] ? 'checked' : ''}><span></span></label></li>`,
+        )
+        .join('') || '<li class="muted">오늘 할 일이 없어요</li>'}</ul>
+    </section>`;
+  }
+
+  // ───────── 스티커·소원 ─────────
+  function stickersTab() {
+    const s = store.get();
+    const wp = wishProgress(s);
+    return `<section class="set-sec">
+      <h2>스티커</h2>
+      <div class="stat-row">
+        <div class="stat"><b>${wp.total}</b><span>모은 스티커</span></div>
+        <div class="stat"><b>${wp.inNext} / ${PER_WISH}</b><span>다음 소원권까지</span></div>
+        <div class="stat"><b>${wp.available}</b><span>쓸 수 있는 소원권</span></div>
+        <div class="stat"><b>${wp.used}</b><span>쓴 소원권</span></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" data-act="adj" data-d="-1">스티커 −1</button>
+        <button class="btn" data-act="adj" data-d="1">스티커 ＋1</button>
+      </div>
+    </section>
+    <section class="set-sec">
+      <h2>소원 사용 기록</h2>
+      <div class="inline-form">
+        <input id="wishText" maxlength="60" placeholder="예: 놀이터 30분 더">
+        <input id="wishDate" type="date" value="${k}">
+        <button class="btn primary" data-act="wish" ${wp.available ? '' : 'disabled'}>소원 사용 기록</button>
+      </div>
+      ${wp.available ? '' : '<p class="help">소원권이 생기면 기록할 수 있어요.</p>'}
+      <ul class="set-list">${s.wishes
+        .slice()
+        .reverse()
+        .map((w) => `<li class="set-row"><span class="row-main"><b>${esc(w.text)}</b><small>${esc(w.date)}</small></span><button class="mini del" data-act="delwish" data-id="${w.id}" aria-label="삭제">🗑</button></li>`)
+        .join('') || '<li class="muted">아직 없어요</li>'}</ul>
+    </section>
+    <section class="set-sec">
+      <h2>아이템 보관함</h2>
+      <p>${s.items.length ? Object.entries(s.items.reduce((a, it) => ((a[it.kind] = (a[it.kind] || 0) + 1), a), {})).map(([kk, n]) => `${ITEMS[kk]?.icon || '❔'} ${ITEMS[kk]?.name || kk} ×${n}`).join(' · ') : '아직 없어요'}</p>
+    </section>`;
+  }
+
+  // ───────── 게임 ─────────
+  function gameTab() {
+    const g = store.get().game;
+    const r = g.mathRatio;
+    return `<section class="set-sec">
+      <h2>타임어택 규칙</h2>
+      <div class="num-grid">
+        <label>제한 시간(초)<input type="number" data-g="seconds" min="20" max="600" step="10" value="${g.seconds}"></label>
+        <label>문제 수<input type="number" data-g="questions" min="3" max="30" value="${g.questions}"></label>
+        <label>통과 기준(맞힌 개수)<input type="number" data-g="pass" min="1" max="30" value="${g.pass}"></label>
+      </div>
+      <p class="help">지금: ${g.seconds}초 안에 ${g.questions}문제 중 ${g.pass}개 이상.</p>
+    </section>
+    <section class="set-sec">
+      <h2>산수 문제 비율 (%)</h2>
+      <div class="num-grid">
+        <label>한 자리 덧셈·뺄셈<input type="number" data-r="single" min="0" max="100" value="${r.single}"></label>
+        <label>10~20 덧셈·뺄셈<input type="number" data-r="teen" min="0" max="100" value="${r.teen}"></label>
+        <label>곱셈 1~3단<input type="number" data-r="mul" min="0" max="100" value="${r.mul}"></label>
+      </div>
+      <p class="help">합이 100이 아니어도 비율대로 나눠서 내요. (예: 1·1·0 → 반반)</p>
+      <h2>«섞어서» 에서 영어 문제 비율</h2>
+      <div class="num-grid"><label>영어 (%)<input type="number" data-g="englishShare" min="0" max="100" step="10" value="${g.englishShare}"></label></div>
+      <button class="btn" data-act="gameReset">기본값으로 (90초 · 10문제 · 8개 · 50/30/20)</button>
+    </section>`;
+  }
+
+  // ───────── 영어 ─────────
+  function englishTab() {
+    const e = store.get().english;
+    return `<section class="set-sec">
+      <h2>이번 주 단어 <small>게임·영어 놀이에서 절반쯤 이 단어가 나와요</small></h2>
+      <div class="inline-form">
+        <input id="wEn" placeholder="영어 (예: brave)" maxlength="30" autocapitalize="off">
+        <input id="wKo" placeholder="뜻 (예: 용감한)" maxlength="30">
+        <input id="wEmoji" placeholder="그림 이모지(선택) 🦁" maxlength="8" class="short">
+        <button class="btn primary" data-act="addWord">추가</button>
+      </div>
+      <ul class="chips">${e.words.map((w, i) => `<li>${esc(w.emoji || '')} <b>${esc(w.en)}</b> ${esc(w.ko)} <button class="x" data-act="delWord" data-i="${i}" aria-label="삭제">✕</button></li>`).join('') || '<li class="muted">아직 없어요</li>'}</ul>
+      ${e.words.length ? '<button class="btn small" data-act="clearWords">이번 주 단어 모두 지우기</button>' : ''}
+    </section>
+    <section class="set-sec">
+      <h2>빈칸 문장 추가</h2>
+      <p class="help">빈칸 자리에 <b>___</b> (밑줄 3개)를 넣어 주세요. 예: She ___ to school every day.</p>
+      <div class="inline-form wrap">
+        <input id="sText" placeholder="문장" maxlength="100" class="grow" autocapitalize="off">
+        <input id="sAns" placeholder="정답 (goes)" maxlength="30" autocapitalize="off">
+        <input id="sWrong" placeholder="틀린 보기 3개, 쉼표로 (go,going,gone)" maxlength="80" class="grow" autocapitalize="off">
+        <input id="sKo" placeholder="뜻 (선택)" maxlength="80" class="grow">
+        <button class="btn primary" data-act="addSentence">추가</button>
+      </div>
+      <ul class="set-list">${e.sentences.map((s, i) => `<li class="set-row"><span class="row-main"><b>${esc(s.text)}</b><small>정답 ${esc(s.answer)} · 보기 ${esc(s.options.join(', '))}</small></span><button class="mini del" data-act="delSentence" data-i="${i}" aria-label="삭제">🗑</button></li>`).join('') || '<li class="muted">아직 없어요</li>'}</ul>
+    </section>
+    <section class="set-sec">
+      <h2>따라 말하기 문장 추가</h2>
+      <div class="inline-form wrap">
+        <input id="pEn" placeholder="영어 문장 (I can ride a bike.)" maxlength="100" class="grow" autocapitalize="off">
+        <input id="pKo" placeholder="뜻 (선택)" maxlength="80" class="grow">
+        <button class="btn primary" data-act="addPhrase">추가</button>
+      </div>
+      <ul class="set-list">${e.phrases.map((p, i) => `<li class="set-row"><span class="row-main"><b>${esc(p[0])}</b><small>${esc(p[1])}</small></span><button class="mini del" data-act="delPhrase" data-i="${i}" aria-label="삭제">🗑</button></li>`).join('') || '<li class="muted">아직 없어요</li>'}</ul>
+    </section>
+    <section class="set-sec">
+      <h2>기본 세트</h2>
+      <label class="check-line"><input type="checkbox" data-act="useDefaults" ${e.useDefaults ? 'checked' : ''}> 기본 단어 ${WORDS.length}개 · 빈칸 문장 ${SENTENCES.length}개 · 말하기 표현 ${PHRASES.length}개 함께 쓰기</label>
+      <p class="help">끄면 엄마가 넣은 것 위주로 나와요. (보기를 만들 단어가 모자라면 기본 단어를 씁니다)</p>
+    </section>`;
+  }
+
+  // ───────── 캐릭터 ─────────
+  async function characterTab() {
+    const s = store.get();
+    const imgs = await listImages();
+    const found = folderStatus();
+    const expected = FOLDER_NAMES.flatMap((n) => [`${n}.png`]);
+    const urls = [];
+    const html = `<section class="set-sec">
+      <h2>어떤 캐릭터를 보여 줄까요?</h2>
+      <div class="radio-col">
+        <label><input type="radio" name="charMode" value="auto" ${s.character === 'auto' ? 'checked' : ''}> 넣은 이미지 (없으면 토리)</label>
+        <label><input type="radio" name="charMode" value="mix" ${s.character === 'mix' ? 'checked' : ''}> 넣은 이미지 + 토리 번갈아</label>
+        <label><input type="radio" name="charMode" value="tori" ${s.character === 'tori' ? 'checked' : ''}> 토리만</label>
+      </div>
+    </section>
+    <section class="set-sec">
+      <h2>이 태블릿에 캐릭터 이미지 넣기 <small>추천 — 기기 안에만 저장돼요</small></h2>
+      <p class="help">사진첩의 이미지를 고르면 이 태블릿에만 저장되고 인터넷에 올라가지 않아요. 배경이 투명한 PNG 가 가장 예뻐요.</p>
+      <div class="inline-form wrap">
+        <input id="upName" placeholder="캐릭터 이름 (예: kirby)" maxlength="20" value="kirby" autocapitalize="off">
+        <select id="upMood">${Object.entries(MOOD_KO).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+        <label class="btn primary file-btn">이미지 고르기<input type="file" id="upFile" accept="image/*" hidden></label>
+      </div>
+      <div class="up-grid">${imgs
+        .map((r) => {
+          const u = URL.createObjectURL(r.blob);
+          urls.push(u);
+          return `<div class="up-item"><img src="${u}" alt=""><span>${esc(r.name)} · ${MOOD_KO[r.mood] || r.mood}</span><button class="mini del" data-act="delImg" data-id="${esc(r.id)}" aria-label="삭제">🗑</button></div>`;
+        })
+        .join('') || '<p class="muted">아직 넣은 이미지가 없어요</p>'}</div>
+    </section>
+    <section class="set-sec">
+      <h2>assets/characters 폴더 이미지</h2>
+      <p class="help">PC 에서 직접 실행하거나 배포할 때 폴더에 넣은 이미지예요. 파일명 규칙은 README 를 봐 주세요.</p>
+      <p>${expected.map((f) => `${found.includes(f) ? '✅' : '⬜'} ${f}`).join(' &nbsp; ')}${found.filter((f) => !expected.includes(f)).length ? ` &nbsp; (상황별: ${found.filter((f) => !expected.includes(f)).join(', ')})` : ''}</p>
+    </section>
+    <section class="set-sec">
+      <h2>오리지널 캐릭터 «토리»</h2>
+      <div class="tori-row">${TORI_MOODS.map((m) => `<figure>${toriSVG(m)}<figcaption>${{ idle: '기본', cheer: '응원', happy: '기뻐하기', think: '생각하기', sad: '아쉬워하기', surprise: '놀람' }[m]}</figcaption></figure>`).join('')}</div>
+    </section>`;
+    return { html, urls };
+  }
+
+  // ───────── 백업·비밀번호 ─────────
+  function backupTab() {
+    const s = store.get();
+    return `<section class="set-sec">
+      <h2>백업 내보내기</h2>
+      <p class="help">할 일, 스티커, 소원 기록, 아이템, 영어 단어, 설정을 JSON 파일 하나로 저장해요. 태블릿에서는 «다운로드» 폴더에 저장됩니다.
+      한 달에 한 번쯤 내보내서 PC·클라우드에 보관해 두세요.</p>
+      <label class="check-line"><input type="checkbox" id="bkImg" checked> 넣은 캐릭터 이미지도 함께 (파일이 커질 수 있어요)</label>
+      <button class="btn primary" data-act="export">백업 파일 내보내기</button>
+    </section>
+    <section class="set-sec">
+      <h2>백업 불러오기 (복원)</h2>
+      <p class="help">지금 데이터가 백업 파일 내용으로 <b>바뀝니다</b>.</p>
+      <label class="btn file-btn">백업 파일 고르기<input type="file" id="bkFile" accept="application/json,.json" hidden></label>
+    </section>
+    <section class="set-sec">
+      <h2>비밀번호</h2>
+      <button class="btn" data-act="pin">비밀번호 바꾸기</button>
+    </section>
+    <section class="set-sec">
+      <h2>기타</h2>
+      <label class="check-line"><input type="checkbox" data-act="soundToggle" ${s.sound ? 'checked' : ''}> 효과음 켜기</label>
+      <p class="help">저장 공간: <span id="persistInfo">확인 중…</span></p>
+      <button class="btn danger" data-act="reset">모든 데이터 지우기</button>
+    </section>`;
+  }
+
+  let urlsToFree = [];
+  async function paint() {
+    urlsToFree.forEach((u) => URL.revokeObjectURL(u));
+    urlsToFree = [];
+    let body;
+    if (tab === 'character') {
+      const r = await characterTab();
+      body = r.html;
+      urlsToFree = r.urls;
+    } else body = { tasks: tasksTab, checks: checksTab, stickers: stickersTab, game: gameTab, english: englishTab, backup: backupTab }[tab]();
+    const y = root.querySelector('.set-body')?.scrollTop || 0;
+    root.innerHTML = `<div class="page settings">
+      <header class="page-head">
+        <button class="btn home-btn" data-act="exit">🏠 아이 화면으로</button>
+        <h1>⚙️ 부모 설정</h1>
+      </header>
+      <div class="set-wrap">
+        <nav class="set-tabs">${TABS.map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="tab" data-t="${id}">${label}</button>`).join('')}</nav>
+        <div class="set-body">${body}</div>
+      </div>
+    </div>`;
+    if (paint.keepScroll) root.querySelector('.set-body').scrollTop = y;
+    paint.keepScroll = false;
+    if (tab === 'backup') {
+      navigator.storage?.persisted?.().then((p) => {
+        const e = root.querySelector('#persistInfo');
+        if (e) e.textContent = p ? '보호됨 (브라우저가 자동으로 지우지 않아요)' : '보호 안 됨 — 홈 화면에 추가해서 쓰면 보통 보호돼요. 백업을 자주 해 주세요.';
+      });
+    }
+  }
+  const repaint = () => {
+    paint.keepScroll = true;
+    paint();
+  };
+
+  const val = (id) => root.querySelector(`#${id}`)?.value.trim() || '';
+
+  const off = delegate(root, {
+    exit() {
+      unlocked = false;
+      ctx.go('home');
+    },
+    tab(b) {
+      tab = b.dataset.t;
+      paint();
+    },
+    target(b) {
+      addTarget = b.dataset.t;
+      repaint();
+    },
+    preset(b) {
+      const p = PRESETS[+b.dataset.i];
+      store.update((s) => {
+        if (addTarget === 'routine') s.routines.push({ id: newId('r'), title: p.title, icon: p.icon, days: [0, 1, 2, 3, 4, 5, 6], timer: 0, reps: 1 });
+        else s.todayTasks.push({ id: newId('o'), title: p.title, icon: p.icon, date: k, timer: 0, reps: 1 });
+      });
+      toast(`«${p.title}» 을(를) ${addTarget === 'routine' ? '매일 루틴' : '오늘만 할 일'}에 추가했어요`);
+      repaint();
+    },
+    new: () => editTask(addTarget, null),
+    edit(b) {
+      const s = store.get();
+      const list = b.dataset.kind === 'routine' ? s.routines : s.todayTasks;
+      const t = list.find((x) => x.id === b.dataset.id);
+      if (t) editTask(b.dataset.kind, t);
+    },
+    async del(b) {
+      const s = store.get();
+      const list = b.dataset.kind === 'routine' ? s.routines : s.todayTasks;
+      const t = list.find((x) => x.id === b.dataset.id);
+      if (!t || !(await confirmBox(`«${esc(t.title)}» 을(를) 지울까요?`, '지우기', true))) return;
+      store.update((st) => {
+        const key = b.dataset.kind === 'routine' ? 'routines' : 'todayTasks';
+        st[key] = st[key].filter((x) => x.id !== t.id);
+      });
+      repaint();
+    },
+    move(b) {
+      store.update((s) => {
+        const i = s.routines.findIndex((x) => x.id === b.dataset.id);
+        const j = i + Number(b.dataset.d);
+        if (i < 0 || j < 0 || j >= s.routines.length) return;
+        [s.routines[i], s.routines[j]] = [s.routines[j], s.routines[i]];
+      });
+      repaint();
+    },
+    adj(b) {
+      store.update((s) => adjustManual(s, Number(b.dataset.d), k, Date.now()));
+      repaint();
+    },
+    wish() {
+      const text = val('wishText');
+      if (!text) return toast('소원 내용을 적어 주세요');
+      store.update((s) => useWish(s, text, val('wishDate') || k, Date.now()));
+      toast('소원 사용을 기록했어요');
+      repaint();
+    },
+    async delwish(b) {
+      if (!(await confirmBox('이 소원 기록을 지울까요? (소원권 1장이 다시 생겨요)', '지우기', true))) return;
+      store.update((s) => (s.wishes = s.wishes.filter((w) => w.id !== b.dataset.id)));
+      repaint();
+    },
+    gameReset() {
+      store.update((s) => Object.assign(s.game, { seconds: 90, questions: 10, pass: 8, mathRatio: { ...DEFAULT_RATIO }, englishShare: 50 }));
+      toast('기본값으로 돌렸어요');
+      repaint();
+    },
+    addWord() {
+      const en = val('wEn');
+      const ko = val('wKo');
+      if (!en || !ko) return toast('영어와 뜻을 모두 적어 주세요');
+      store.update((s) => s.english.words.push({ en, ko, emoji: val('wEmoji') }));
+      repaint();
+      root.querySelector('#wEn')?.focus();
+    },
+    delWord(b) {
+      store.update((s) => s.english.words.splice(+b.dataset.i, 1));
+      repaint();
+    },
+    async clearWords() {
+      if (await confirmBox('이번 주 단어를 모두 지울까요?', '지우기', true)) {
+        store.update((s) => (s.english.words = []));
+        repaint();
+      }
+    },
+    addSentence() {
+      const text = val('sText');
+      const answer = val('sAns');
+      const wrongs = val('sWrong').split(',').map((x) => x.trim()).filter(Boolean);
+      if (!text.includes('___')) return toast('문장에 빈칸 ___ (밑줄 3개)를 넣어 주세요');
+      if (!answer) return toast('정답을 적어 주세요');
+      const opts = [...new Set([answer, ...wrongs])];
+      if (opts.length < 4) return toast('정답과 다른 틀린 보기 3개를 쉼표로 적어 주세요');
+      store.update((s) => s.english.sentences.push({ text, answer, options: opts.slice(0, 4), ko: val('sKo') }));
+      repaint();
+    },
+    delSentence(b) {
+      store.update((s) => s.english.sentences.splice(+b.dataset.i, 1));
+      repaint();
+    },
+    addPhrase() {
+      const en = val('pEn');
+      if (!en) return toast('영어 문장을 적어 주세요');
+      store.update((s) => s.english.phrases.push([en, val('pKo')]));
+      repaint();
+    },
+    delPhrase(b) {
+      store.update((s) => s.english.phrases.splice(+b.dataset.i, 1));
+      repaint();
+    },
+    async delImg(b) {
+      if (!(await confirmBox('이 이미지를 지울까요?', '지우기', true))) return;
+      await deleteImage(b.dataset.id);
+      await loadCharacters();
+      repaint();
+    },
+    async export() {
+      const withImg = root.querySelector('#bkImg')?.checked;
+      const data = JSON.parse(store.exportJSON());
+      if (withImg) {
+        data.images = await Promise.all((await listImages()).map(async (r) => ({ id: r.id, name: r.name, mood: r.mood, data: await blobToDataURL(r.blob) })));
+      }
+      download(`이준이할일-백업-${k}.json`, JSON.stringify(data, null, 2));
+      toast('백업 파일을 내보냈어요');
+    },
+    async pin() {
+      const p = await choosePin();
+      if (p) {
+        store.update((s) => (s.pin = p));
+        toast('비밀번호를 바꿨어요');
+      }
+    },
+    async reset() {
+      if (!(await confirmBox('정말 <b>모든 데이터</b>를 지울까요?<br>스티커·기록이 모두 사라지고 되돌릴 수 없어요.<br>먼저 백업을 내보내는 걸 추천해요.', '모두 지우기', true))) return;
+      if (!(await confirmBox('마지막 확인이에요. 정말 지울까요?', '지우기', true))) return;
+      localStorage.clear();
+      await clearImages();
+      location.hash = '#/setup';
+      location.reload();
+    },
+  });
+
+  // 입력값 바로 저장 (게임 숫자, 체크 스위치, 라디오 등)
+  async function onChange(e) {
+    const t = e.target;
+    if (t.dataset.g || t.dataset.r) {
+      store.update((s) => {
+        const n = Math.round(Number(t.value));
+        if (!Number.isFinite(n)) return;
+        if (t.dataset.r) s.game.mathRatio[t.dataset.r] = Math.max(0, Math.min(100, n));
+        else {
+          const lim = { seconds: [20, 600], questions: [3, 30], pass: [1, 30], englishShare: [0, 100] }[t.dataset.g];
+          s.game[t.dataset.g] = Math.max(lim[0], Math.min(lim[1], n));
+          if (s.game.pass > s.game.questions) s.game.pass = s.game.questions;
+        }
+        if (s.game.mathRatio.single + s.game.mathRatio.teen + s.game.mathRatio.mul === 0) s.game.mathRatio = { ...DEFAULT_RATIO };
+      });
+      repaint();
+    } else if (t.dataset.act === 'pcheck') {
+      const now = Date.now();
+      store.update((s) => {
+        if (t.checked) {
+          check(s, k, t.dataset.id, now);
+          if (isAllDone(s, k)) awardTodo(s, k, now);
+        } else uncheck(s, k, t.dataset.id, now, { parent: true });
+      });
+    } else if (t.dataset.act === 'useDefaults') {
+      store.update((s) => (s.english.useDefaults = t.checked));
+    } else if (t.dataset.act === 'soundToggle') {
+      store.update((s) => (s.sound = t.checked));
+    } else if (t.name === 'charMode') {
+      store.update((s) => (s.character = t.value));
+    } else if (t.id === 'upFile' && t.files[0]) {
+      try {
+        const blob = await shrink(t.files[0]);
+        const name = (val('upName') || 'kirby').toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '') || 'char';
+        await putImage({ id: newId('img'), name, mood: val('upMood') || 'all', blob });
+        await loadCharacters();
+        toast('이미지를 넣었어요');
+        repaint();
+      } catch (err) {
+        toast(err.message || '이미지를 넣지 못했어요');
+      }
+    } else if (t.id === 'bkFile' && t.files[0]) {
+      try {
+        const text = await t.files[0].text();
+        const data = JSON.parse(text);
+        store.parseBackup(text); // 형식 확인
+        if (!(await confirmBox('지금 데이터를 이 백업 내용으로 바꿀까요?', '복원하기', true))) return;
+        store.importJSON(text);
+        if (Array.isArray(data.images)) {
+          await clearImages();
+          for (const im of data.images) await putImage({ id: im.id, name: im.name, mood: im.mood, blob: await dataURLToBlob(im.data) });
+        }
+        await loadCharacters();
+        toast('복원했어요');
+        repaint();
+      } catch (err) {
+        toast(`복원하지 못했어요: ${err.message}`, 4000);
+      } finally {
+        t.value = '';
+      }
+    }
+  }
+  root.addEventListener('change', onChange);
+
+  paint();
+  return () => {
+    unlocked = false; // 설정 화면을 떠나면 다시 잠긴다 (뒤로가기 포함)
+    off();
+    root.removeEventListener('change', onChange);
+    urlsToFree.forEach((u) => URL.revokeObjectURL(u));
+  };
+}
