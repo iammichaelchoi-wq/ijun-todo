@@ -14,6 +14,10 @@ export const MOODS = ['happy', 'cheer', 'think', 'sad']; // 파일명 뒤에 붙
 // { 캐릭터이름: { base: url, happy: url, … } }
 let groups = {};
 let folderFound = [];
+// 몬스터 게임의 적 이미지 (없으면 이모지 몬스터)
+export const MONSTER_FILES = { bokoblin: 'normal', guardian: 'normal', lynel: 'boss' };
+let monsters = { normal: [], boss: null };
+export const monsterImages = () => monsters;
 
 function probe(url) {
   return new Promise((resolve) => {
@@ -46,16 +50,46 @@ export async function loadCharacters() {
       );
     }),
   );
+  // 몬스터 폴더 이미지 (assets/monsters/)
+  const mon = { normal: [], boss: null };
+  await Promise.all(
+    Object.entries(MONSTER_FILES).map(async ([name, kind]) => {
+      const url = `assets/monsters/${name}.png`;
+      if (!(await probe(url))) return;
+      folderFound.push(`monsters/${name}.png`);
+      if (kind === 'boss') mon.boss = url;
+      else mon.normal.push(url);
+    }),
+  );
   // 올린 이미지 (폴더보다 우선)
   for (const g of Object.values(groups)) for (const u of Object.values(g)) if (u.startsWith('blob:')) URL.revokeObjectURL(u);
+  for (const u of [...monsters.normal, monsters.boss]) if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
+  const upMon = { normal: [], boss: null };
   for (const rec of await listImages()) {
+    if (rec.mood === 'monster' || rec.mood === 'boss') {
+      const u = URL.createObjectURL(rec.blob);
+      if (rec.mood === 'boss') upMon.boss = u;
+      else upMon.normal.push(u);
+      continue;
+    }
     const key = `up:${rec.name}`;
     (next[key] ||= {})[rec.mood === 'all' ? 'base' : rec.mood] = URL.createObjectURL(rec.blob);
   }
   // base 가 없는 그룹은 아무 이미지나 base 로
   for (const g of Object.values(next)) if (!g.base) g.base = Object.values(g)[0];
   groups = next;
+  monsters = {
+    normal: upMon.normal.length ? upMon.normal : mon.normal,
+    boss: upMon.boss || mon.boss,
+  };
+  monsters.normal.sort();
 }
+
+/** 지금 캐릭터가 사진(이미지)인지 — 사진이면 무기 이모지를 겹쳐 그리지 않는다 */
+export const isImageCharacter = () => {
+  if (!current || !pool().includes(current)) rotate();
+  return current !== 'tori';
+};
 
 export const folderStatus = () => folderFound.slice().sort();
 

@@ -6,7 +6,7 @@ import { englishQuestion } from '../logic/quiz-english.js';
 import { awardBonus, todayStatus, wishProgress } from '../logic/stickers.js';
 import { englishPool } from '../data/pool.js';
 import { esc, delegate } from '../ui/dom.js';
-import { characterHTML } from '../ui/character.js';
+import { characterHTML, isImageCharacter, monsterImages } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { speak, stopSpeaking } from '../ui/speech.js';
 import { celebrate } from '../ui/celebrate.js';
@@ -43,6 +43,17 @@ export default function play(root, ctx, args) {
   const k = ctx.today();
   const weapon = equipped(s, 'weapon');
   const myCar = equipped(s, 'car');
+  // 사진 캐릭터(예: 활 든 모습)면 무기 이모지를 겹치지 않고, 화살이 사진 속 활 위치에서 나간다
+  const photoHero = isImageCharacter();
+  const monImgs = monsterImages();
+  const useMonImg = monImgs.normal.length > 0 || !!monImgs.boss;
+  // n번째 몬스터 모습. 마지막 한 마리는 보스(있으면)
+  function monsterFace(n) {
+    if (!useMonImg) return MONSTERS[n % MONSTERS.length];
+    const isBoss = n === pass - 1 && monImgs.boss;
+    const url = isBoss ? monImgs.boss : monImgs.normal.length ? monImgs.normal[n % monImgs.normal.length] : monImgs.boss;
+    return `<img src="${esc(url)}" alt="" draggable="false" class="${isBoss ? 'boss' : ''}">`;
+  }
 
   let correct = 0;
   let wrong = 0;
@@ -74,8 +85,8 @@ export default function play(root, ctx, args) {
     theme === 'monster'
       ? `<div class="scene monster-scene">
           <div class="hills"></div>
-          <div class="hero">${characterHTML('cheer', 'hero-char')}${weaponHTML(weapon, 'hero-bow')}</div>
-          <div class="monster"><span>${MONSTERS[0]}</span></div>
+          <div class="hero ${photoHero ? 'photo' : ''}">${characterHTML('cheer', 'hero-char')}${photoHero ? `<span class="hero-badge">${weaponHTML(weapon)}</span>` : weaponHTML(weapon, 'hero-bow')}</div>
+          <div class="monster ${useMonImg ? 'pic' : ''}"><span>${monsterFace(0)}</span><b class="boom">💥</b></div>
           <div class="arrow ${weapon.shot === '➶' ? 'tilt' : 'spin'}" style="color:${weapon.color}">${weapon.shot}</div>
           <div class="scene-info">남은 몬스터 <b class="m-left">${pass}</b></div>
         </div>`
@@ -163,7 +174,14 @@ export default function play(root, ctx, args) {
     const mon = $('.monster');
     sound.play('shoot');
     arrow.style.transition = 'none';
-    arrow.style.left = '16%';
+    if (photoHero) {
+      // 사진 속 활(캐릭터 오른쪽 위쯤)에서 출발
+      const scene = $('.scene').getBoundingClientRect();
+      const h = $('.hero').getBoundingClientRect();
+      arrow.style.left = `${((h.left + h.width * 0.72 - scene.left) / scene.width) * 100}%`;
+      arrow.style.top = `${h.top + h.height * 0.3 - scene.top}px`;
+      arrow.style.bottom = 'auto';
+    } else arrow.style.left = '16%';
     arrow.style.opacity = '1';
     void arrow.offsetWidth;
     arrow.style.transition = 'left .32s linear';
@@ -172,11 +190,10 @@ export default function play(root, ctx, args) {
       arrow.style.opacity = '0';
       sound.play('hit');
       mon.classList.add('hit');
-      mon.querySelector('span').textContent = '💥';
     }, 320);
     later(() => {
       mon.classList.remove('hit');
-      mon.querySelector('span').textContent = MONSTERS[correct % MONSTERS.length];
+      mon.querySelector('span').innerHTML = monsterFace(correct);
       if (correct < pass) {
         mon.classList.add('enter');
         mon.style.transition = 'none';

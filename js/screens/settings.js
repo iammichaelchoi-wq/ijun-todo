@@ -11,7 +11,7 @@ import { PRESETS, ICONS } from '../data/icons.js';
 import { esc, delegate, modal, confirmBox, toast, dayName, download, koreanDate } from '../ui/dom.js';
 import { choosePin } from '../ui/pinpad.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
-import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS } from '../ui/character.js';
+import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
 import { ITEMS } from './play.js';
 import { adjustCoins, equipped, gameCoinsOn, DEFAULT_SHOP, WEAPONS, CARS, owns } from '../logic/shop.js';
@@ -30,7 +30,7 @@ const TABS = [
 ];
 const TIMER_OPTS = [0, 30, 60, 120, 180, 300];
 const timerLabel = (s) => (s === 0 ? '없음' : s < 60 ? `${s}초` : `${s / 60}분`);
-const MOOD_KO = { all: '모든 상황', happy: '기뻐하기', cheer: '응원하기', think: '생각하기', sad: '아쉬워하기' };
+const MOOD_KO = { all: '모든 상황', happy: '기뻐하기', cheer: '응원하기', think: '생각하기', sad: '아쉬워하기', monster: '👾 몬스터 (게임의 적)', boss: '👹 보스 몬스터 (마지막 적)' };
 
 export default function settings(root, ctx, args) {
   if (!unlocked) {
@@ -314,7 +314,7 @@ export default function settings(root, ctx, args) {
     const s = store.get();
     const imgs = await listImages();
     const found = folderStatus();
-    const expected = FOLDER_NAMES.flatMap((n) => [`${n}.png`]);
+    const expected = [...FOLDER_NAMES.map((n) => `${n}.png`), ...Object.keys(MONSTER_FILES).map((n) => `monsters/${n}.png`)];
     const urls = [];
     const html = `<section class="set-sec">
       <h2>어떤 캐릭터를 보여 줄까요?</h2>
@@ -326,7 +326,8 @@ export default function settings(root, ctx, args) {
     </section>
     <section class="set-sec">
       <h2>이 태블릿에 캐릭터 이미지 넣기 <small>추천 — 기기 안에만 저장돼요</small></h2>
-      <p class="help">사진첩의 이미지를 고르면 이 태블릿에만 저장되고 인터넷에 올라가지 않아요. 배경이 투명한 PNG 가 가장 예뻐요.</p>
+      <p class="help">사진첩의 이미지를 고르면 이 태블릿에만 저장되고 인터넷에 올라가지 않아요. 배경이 투명한 PNG 가 가장 예뻐요.<br>
+      상황에서 «몬스터»를 고르면 몬스터 게임의 적으로, «보스 몬스터»를 고르면 마지막에 나오는 큰 적으로 나와요(몬스터는 여러 장 넣을 수 있어요).</p>
       <div class="inline-form wrap">
         <input id="upName" placeholder="캐릭터 이름 (예: kirby)" maxlength="20" value="kirby" autocapitalize="off">
         <select id="upMood">${Object.entries(MOOD_KO).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
@@ -341,7 +342,7 @@ export default function settings(root, ctx, args) {
         .join('') || '<p class="muted">아직 넣은 이미지가 없어요</p>'}</div>
     </section>
     <section class="set-sec">
-      <h2>assets/characters 폴더 이미지</h2>
+      <h2>assets 폴더 이미지 (characters · monsters)</h2>
       <p class="help">PC 에서 직접 실행하거나 배포할 때 폴더에 넣은 이미지예요. 파일명 규칙은 README 를 봐 주세요.</p>
       <p>${expected.map((f) => `${found.includes(f) ? '✅' : '⬜'} ${f}`).join(' &nbsp; ')}${found.filter((f) => !expected.includes(f)).length ? ` &nbsp; (상황별: ${found.filter((f) => !expected.includes(f)).join(', ')})` : ''}</p>
     </section>
