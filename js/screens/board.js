@@ -6,12 +6,11 @@ import { dateKey } from '../logic/day.js';
 import { esc, delegate, dayName } from '../ui/dom.js';
 import { characterHTML } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
-import { ITEMS } from './play.js';
 
 const STICKER_ICON = { todo: '⭐', bonus: '🏅', manual: '💖' };
 
 export default function board(root, ctx, args) {
-  let tab = args[0] || 'stickers';
+  let tab = args[0] === 'cal' ? 'cal' : 'stickers';
   const now = new Date();
   let ym = { y: now.getFullYear(), m: now.getMonth() };
 
@@ -93,26 +92,6 @@ export default function board(root, ctx, args) {
     </section>`;
   }
 
-  function bagHTML() {
-    const s = store.get();
-    const counts = {};
-    for (const it of s.items) counts[it.kind] = (counts[it.kind] || 0) + 1;
-    const cells = Object.entries(ITEMS)
-      .map(([kind, it]) => {
-        const n = counts[kind] || 0;
-        return `<div class="bag-item ${n ? 'have' : ''}">
-          <span class="bag-icon">${n ? it.icon : '❔'}</span>
-          <span class="bag-name">${n ? it.name : '???'}</span>
-          ${n ? `<span class="bag-n">×${n}</span>` : ''}
-        </div>`;
-      })
-      .join('');
-    return `<section class="panel bag">
-      <h2>🎒 보관함 <small>게임에서 이기면 아이템을 얻어요</small></h2>
-      <div class="bag-grid">${cells}</div>
-    </section>`;
-  }
-
   function paint() {
     root.innerHTML = `<div class="page">
       <header class="page-head">
@@ -120,10 +99,10 @@ export default function board(root, ctx, args) {
         <div class="tabs">
           <button class="tab ${tab === 'stickers' ? 'on' : ''}" data-act="tab" data-t="stickers">⭐ 스티커판</button>
           <button class="tab ${tab === 'cal' ? 'on' : ''}" data-act="tab" data-t="cal">📅 달력</button>
-          <button class="tab ${tab === 'bag' ? 'on' : ''}" data-act="tab" data-t="bag">🎒 보관함</button>
+          <button class="tab" data-act="bag">🎒 나의 가방</button>
         </div>
       </header>
-      <div class="page-body">${tab === 'cal' ? calendarHTML() : tab === 'bag' ? bagHTML() : stickersHTML()}</div>
+      <div class="page-body">${tab === 'cal' ? calendarHTML() : stickersHTML()}</div>
     </div>`;
     const rows = root.querySelector('.stk-rows');
     if (rows) rows.scrollTop = rows.scrollHeight;
@@ -131,6 +110,7 @@ export default function board(root, ctx, args) {
 
   const off = delegate(root, {
     home: () => ctx.go('home'),
+    bag: () => ctx.go('shop/bag'),
     tab(b) {
       sound.play('tap');
       tab = b.dataset.t;

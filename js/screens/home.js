@@ -10,12 +10,14 @@ import { runTimer } from '../ui/timer.js';
 import { celebrate } from '../ui/celebrate.js';
 import { pinPad } from '../ui/pinpad.js';
 import { unlockSettings } from './settings.js';
+import { earnTodoCoins, revokeTodoCoins, DEFAULT_SHOP } from '../logic/shop.js';
 
 const CHEERS_START = ['오늘 할 일을 시작해 볼까?', '이준아, 오늘도 화이팅!', '하나씩 해 보자!'];
 const CHEERS_MID = ['벌써 {n}개! 멋져!', '잘하고 있어!', '조금만 더 힘내!', '대단해, 계속 가 보자!'];
 
-let wrongPins = 0;
-let lockedUntil = 0;
+// 비밀번호를 5번 틀리면 잠근다. 잠글 때마다 1분 → 5분 → 15분 → 30분. 저장해 두므로 앱을 껐다 켜도 유지.
+const LOCK_STEPS = [60_000, 5 * 60_000, 15 * 60_000, 30 * 60_000];
+const MAX_WRONG = 5;
 
 export default function home(root, ctx) {
   const k = ctx.today();
@@ -65,11 +67,13 @@ export default function home(root, ctx) {
             <span class="ts ${st.todo ? 'on' : ''}" title="할 일 다 하기">${st.todo ? '⭐' : '☆'}<small>할 일</small></span>
             <span class="ts ${st.bonus ? 'on' : ''}" title="보너스 게임">${st.bonus ? '🏅' : '☆'}<small>게임</small></span>
           </div>
+          <div class="ts-coins" data-act="go" data-to="shop/bag">🪙 <b>${s.coins}</b> 코인</div>
           <div class="ts-wish">🎟 소원권까지 <b>${wp.inNext}</b> / 5${wp.available ? ` · 소원권 <b>${wp.available}</b>장!` : ''}</div>
         </div>
         <nav class="home-nav">
           <button class="nav-btn game" data-act="go" data-to="game"><span>🎮</span>보너스 게임</button>
           <button class="nav-btn eng" data-act="go" data-to="english"><span>🔤</span>영어 놀이</button>
+          <button class="nav-btn shop" data-act="go" data-to="shop/bag"><span>🎒</span>가방·상점</button>
           <button class="nav-btn board" data-act="go" data-to="board"><span>⭐</span>스티커판</button>
         </nav>
       </aside>
@@ -79,6 +83,7 @@ export default function home(root, ctx) {
             <div class="progress-text"><b>${done}</b> / ${total} 했어요</div>
             <div class="progress"><i style="width:${pct}%"></i></div>
           </div>
+          <button class="icon-btn ${s.music ? '' : 'off'}" data-act="music" aria-label="배경음악 켜기/끄기">🎵</button>
           <button class="icon-btn" data-act="sound" aria-label="효과음 켜기/끄기">${s.sound ? '🔊' : '🔇'}</button>
           <button class="icon-btn lock" data-hold="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
         </header>
@@ -115,7 +120,7 @@ export default function home(root, ctx) {
     let newWish = false;
     if (isAllDone(s, k)) {
       const before = wishProgress(s).earned;
-      gotSticker = store.update((st) => awardTodo(st, k, now));
+      gotSticker = store.update((st) => awardTodo(st, k, now) && earnTodoCoins(st) > 0);
       newWish = wishProgress(store.get()).earned > before;
     }
     paint();
@@ -124,7 +129,7 @@ export default function home(root, ctx) {
     setMood(root.querySelector('.buddy'), 'happy');
     if (gotSticker) {
       await new Promise((r) => setTimeout(r, 450));
-      const rewards = ['<span class="rw-icon">⭐</span> 칭찬스티커 1개!'];
+      const rewards = ['<span class="rw-icon">⭐</span> 칭찬스티커 1개!', `<span class="rw-icon">🪙</span> 코인 +${{ ...DEFAULT_SHOP, ...s.shop }.perTodo}`];
       if (newWish) rewards.push('<span class="rw-icon">🎟</span> 소원권이 생겼어! 엄마아빠한테 보여 줘!');
       const st = todayStatus(store.get(), k);
       const v = await celebrate({
@@ -147,7 +152,7 @@ export default function home(root, ctx) {
     const now = Date.now();
     const ok = store.update((s) => {
       const r = uncheck(s, k, id, now);
-      if (r) revokeTodo(s, k, now);
+      if (r && revokeTodo(s, k, now)) revokeTodoCoins(s);
       return r;
     });
     if (ok) {
@@ -157,25 +162,31 @@ export default function home(root, ctx) {
   }
 
   async function openSettings() {
-    if (Date.now() < lockedUntil) {
-      toast('잠깐 쉬었다가 다시 해 주세요');
+    const lock = store.get().pinLock;
+    if (Date.now() < lock.until) {
+      toast(`잠겨 있어요. ${Math.ceil((lock.until - Date.now()) / 60_000)}분 뒤에 다시 해 주세요`);
       return;
     }
     const pin = await pinPad({
       title: '부모님 확인',
       sub: '비밀번호 4자리를 눌러 주세요',
       check: (p) => {
+        if (Date.now() < store.get().pinLock.until) return false;
         if (p === store.get().pin) return true;
-        wrongPins++;
-        if (wrongPins >= 5) {
-          lockedUntil = Date.now() + 60_000;
-          wrongPins = 0;
-        }
+        store.update((st) => {
+          const l = st.pinLock;
+          l.wrong++;
+          if (l.wrong >= MAX_WRONG) {
+            l.until = Date.now() + LOCK_STEPS[Math.min(l.level, LOCK_STEPS.length - 1)];
+            l.level++;
+            l.wrong = 0;
+          }
+        });
         return false;
       },
     });
     if (pin) {
-      wrongPins = 0;
+      store.update((st) => (st.pinLock = { wrong: 0, until: 0, level: 0 }));
       unlockSettings();
       ctx.go('settings');
     }
@@ -224,6 +235,12 @@ export default function home(root, ctx) {
     },
     sound() {
       store.update((s) => (s.sound = !s.sound));
+      sound.play('tap');
+      paint();
+    },
+    music() {
+      store.update((s) => (s.music = !s.music));
+      sound.refreshMusic();
       sound.play('tap');
       paint();
     },

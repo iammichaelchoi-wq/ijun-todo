@@ -9,6 +9,7 @@ import * as sound from '../ui/sound.js';
 import { speak, stopSpeaking, canListen, hasEnglishVoice, canSpeak } from '../ui/speech.js';
 import { listenOnce } from '../ui/speech.js';
 import { confetti } from '../ui/confetti.js';
+import { earnGameCoins, DEFAULT_SHOP } from '../logic/shop.js';
 
 const MODES = [
   { id: 'pic', icon: '🖼️', name: '그림 보고 단어 고르기' },
@@ -36,7 +37,7 @@ export default function english(root, ctx, args) {
       <header class="page-head">
         <button class="btn home-btn" data-act="back">◀ 영어 놀이</button>
         <h1>${title}</h1>
-        <div class="eng-score">⭐ <b>${score}</b></div>
+        <div class="eng-score">⭐ <b>${score}</b> <span class="coin-pill">🪙 <b class="eng-coins">${store.get().coins}</b></span></div>
       </header>
       <div class="eng-body">
         <div class="eng-buddy">${characterHTML('cheer', 'eng-char')}<div class="bubble eng-bubble"></div></div>
@@ -49,10 +50,15 @@ export default function english(root, ctx, args) {
     if (b) b.textContent = t;
   };
   const mood = (m) => setMood(root.querySelector('.eng-buddy'), m);
-  const bump = () => {
+  // 맞히면 ⭐ +1, 코인도 +1 (따라 말하기는 칭찬만 — 버튼만 눌러도 되니까)
+  const bump = (coin = true) => {
     score++;
     const e = root.querySelector('.eng-score b');
     if (e) e.textContent = score;
+    if (!coin) return;
+    store.update((st) => earnGameCoins(st, ctx.today(), { ...DEFAULT_SHOP, ...st.shop }.perCorrect));
+    const c = root.querySelector('.eng-coins');
+    if (c) c.textContent = store.get().coins;
   };
 
   // ── 메뉴 ──
@@ -204,7 +210,7 @@ export default function english(root, ctx, args) {
       if (finished) return;
       finished = true;
       store.update((s) => (s.speakLog[ctx.today()] = (s.speakLog[ctx.today()] || 0) + 1));
-      bump();
+      bump(false);
       sound.play('win');
       confetti({ count: 90, duration: 2200 });
       mood('happy');

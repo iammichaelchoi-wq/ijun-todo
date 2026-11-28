@@ -11,8 +11,9 @@ import english from './screens/english.js';
 import board from './screens/board.js';
 import settings from './screens/settings.js';
 import setup from './screens/setup.js';
+import shop from './screens/shop.js';
 
-const ROUTES = { home, game: gameSelect, play, english, board, settings, setup };
+const ROUTES = { home, game: gameSelect, play, english, board, settings, setup, shop };
 
 const root = document.getElementById('app');
 let cleanup = null;
@@ -48,6 +49,8 @@ function render() {
   currentName = name;
   root.innerHTML = '';
   root.className = `screen-${name}`;
+  // 화면에 맞는 배경음악 (전투·경주는 게임 화면, 설정 화면은 조용히)
+  sound.music(name === 'play' ? (args[1] === 'race' ? 'race' : 'battle') : name === 'settings' || name === 'setup' ? null : 'field');
   cleanup = ROUTES[name](root, ctx, args) || null;
   window.scrollTo(0, 0);
 }

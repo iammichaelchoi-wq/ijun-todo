@@ -1,6 +1,7 @@
 // 앱 상태 저장 (localStorage, 바뀔 때마다 자동 저장) + 백업/복원
 
 import { DEFAULT_RATIO } from './logic/quiz-math.js';
+import { DEFAULT_SHOP } from './logic/shop.js';
 
 const KEY = 'ijun-todo-v1';
 export const DATA_VERSION = 1;
@@ -25,6 +26,7 @@ export function defaultState() {
     version: DATA_VERSION,
     pin: null, // 처음 실행 때 정한다
     sound: true,
+    music: true, // 배경음악
     character: 'auto', // auto: 넣은 이미지와 토리를 번갈아 / tori: 토리만
     routines: defaultRoutines(),
     todayTasks: [], // {id,title,icon,date,timer,reps}
@@ -32,7 +34,13 @@ export function defaultState() {
     days: {}, // { 'YYYY-MM-DD': { todo: 시각, bonus: 시각 } } — 달력 기록
     stickers: [], // {date, kind:'todo'|'bonus'|'manual', at}
     wishes: [], // {id, text, date}
-    items: [], // {id, kind, date}
+    items: [], // {id, kind, date} — 게임에서 얻은 보물
+    coins: 0,
+    coinDays: {}, // { 'YYYY-MM-DD': 그날 게임으로 모은 코인 }
+    owned: [], // 상점에서 산 것 (무료 기본 장비는 빼고)
+    equip: { weapon: 'bow0', car: 'car0' },
+    shop: { ...DEFAULT_SHOP },
+    pinLock: { wrong: 0, until: 0, level: 0 }, // 비밀번호 틀림 잠금 (앱을 껐다 켜도 유지)
     game: {
       seconds: 90,
       questions: 10,
@@ -61,6 +69,8 @@ export function migrate(s) {
     version: DATA_VERSION,
     game: { ...d.game, ...(s.game || {}), mathRatio: { ...d.game.mathRatio, ...(s.game?.mathRatio || {}) } },
     english: { ...d.english, ...(s.english || {}) },
+    shop: { ...d.shop, ...(s.shop || {}) },
+    equip: { ...d.equip, ...(s.equip || {}) },
   };
 }
 

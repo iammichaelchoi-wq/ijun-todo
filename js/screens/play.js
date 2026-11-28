@@ -10,6 +10,8 @@ import { characterHTML } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { speak, stopSpeaking } from '../ui/speech.js';
 import { celebrate } from '../ui/celebrate.js';
+import { equipped, earnGameCoins, gameReward } from '../logic/shop.js';
+import { carSVG, weaponHTML } from '../ui/gear.js';
 
 export const ITEMS = {
   bow: { icon: '🏹', name: '용사의 활' },
@@ -28,13 +30,7 @@ const MONSTER_DROPS = ['sword', 'sword', 'shield', 'shield', 'bow', 'wand', 'boo
 const RACE_DROPS = ['trophy', 'trophy', 'medal', 'flag', 'engine'];
 const MONSTERS = ['👾', '👻', '🐙', '🦇', '🐲', '👹', '🦂', '🐗'];
 
-function carSVG(body, stripe) {
-  return `<svg viewBox="0 0 160 70" class="car-svg"><path d="M10 48 q0 -14 16 -16 l22 -2 l20 -16 q6 -4 14 -4 h28 q10 0 16 8 l12 14 q16 2 18 14 v6 h-146 z" fill="${body}" stroke="#222" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M72 18 h22 v14 h-36 z M100 18 h10 q6 0 10 6 l6 8 h-26 z" fill="#CFEFFF" stroke="#222" stroke-width="2"/>
-    <rect x="16" y="40" width="120" height="5" fill="${stripe}"/>
-    <circle cx="40" cy="56" r="12" fill="#222"/><circle cx="40" cy="56" r="5" fill="#ccc"/>
-    <circle cx="122" cy="56" r="12" fill="#222"/><circle cx="122" cy="56" r="5" fill="#ccc"/></svg>`;
-}
+const RIVAL = { body: '#7e57c2', stripe: '#ffffff', style: 'basic' };
 
 export default function play(root, ctx, args) {
   const subject = args[0] || 'math';
@@ -45,6 +41,8 @@ export default function play(root, ctx, args) {
   const allowed = questions - pass; // 틀려도 되는 개수
   const pool = englishPool(s);
   const k = ctx.today();
+  const weapon = equipped(s, 'weapon');
+  const myCar = equipped(s, 'car');
 
   let correct = 0;
   let wrong = 0;
@@ -76,15 +74,15 @@ export default function play(root, ctx, args) {
     theme === 'monster'
       ? `<div class="scene monster-scene">
           <div class="hills"></div>
-          <div class="hero">${characterHTML('cheer', 'hero-char')}<span class="hero-bow">🏹</span></div>
+          <div class="hero">${characterHTML('cheer', 'hero-char')}${weaponHTML(weapon, 'hero-bow')}</div>
           <div class="monster"><span>${MONSTERS[0]}</span></div>
-          <div class="arrow">➶</div>
+          <div class="arrow ${weapon.shot === '➶' ? 'tilt' : 'spin'}" style="color:${weapon.color}">${weapon.shot}</div>
           <div class="scene-info">남은 몬스터 <b class="m-left">${pass}</b></div>
         </div>`
       : `<div class="scene race-scene">
           <div class="road">
-            <div class="lane"><div class="car rival">${carSVG('#4D7CFE', '#fff')}</div></div>
-            <div class="lane"><div class="car mine">${carSVG('#FF4B4B', '#FFD23F')}<div class="driver">${characterHTML('cheer', 'driver-char')}</div><span class="flame">🔥</span></div></div>
+            <div class="lane"><div class="car rival">${carSVG(RIVAL)}</div></div>
+            <div class="lane"><div class="car mine">${carSVG(myCar)}<div class="driver">${characterHTML('cheer', 'driver-char')}</div><span class="flame">🔥</span></div></div>
             <div class="finish-line"></div>
           </div>
           <div class="scene-info">결승선까지 <b class="m-left">${pass}</b></div>
@@ -242,7 +240,15 @@ export default function play(root, ctx, args) {
     paused = true;
     cancelAnimationFrame(raf);
     stopSpeaking();
+    sound.music(null); // 축하/아쉬움 음악이 잘 들리게
     const now = Date.now();
+    const want = gameReward(store.get(), { correct, win, theme });
+    const coins = store.update((st) => earnGameCoins(st, k, want));
+    const coinLine = coins
+      ? `<span class="rw-icon">🪙</span> 코인 +${coins}${coins < want ? ' (오늘 게임 코인 끝!)' : ''}`
+      : want
+        ? '<span class="rw-icon">🪙</span> 오늘 게임 코인은 다 모았어! 내일 또!'
+        : '';
     if (win) {
       const drops = theme === 'monster' ? MONSTER_DROPS : RACE_DROPS;
       const kind = drops[Math.floor(Math.random() * drops.length)];
@@ -255,6 +261,7 @@ export default function play(root, ctx, args) {
       const newWish = wishProgress(store.get()).earned > before;
       const rewards = [`<span class="rw-icon">${ITEMS[kind].icon}</span> ${ITEMS[kind].name} 획득!`];
       if (got) rewards.unshift('<span class="rw-icon">🏅</span> 보너스 스티커 1개!');
+      if (coinLine) rewards.push(coinLine);
       if (newWish) rewards.push('<span class="rw-icon">🎟</span> 소원권이 생겼어!');
       const v = await celebrate({
         title: theme === 'monster' ? '몬스터를 다 물리쳤다!' : '1등으로 골인!',
@@ -273,6 +280,7 @@ export default function play(root, ctx, args) {
       sub: `${msg} ${correct}개 맞혔어. 조금만 더 하면 돼!`,
       mood: 'cheer',
       fail: true,
+      rewards: coins ? [coinLine] : [],
       buttons: [
         { label: '🏠 처음으로', value: 'home' },
         { label: '다시 하기 ↻', value: 'again', cls: 'primary' },

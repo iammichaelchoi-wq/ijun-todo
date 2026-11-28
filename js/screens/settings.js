@@ -14,6 +14,7 @@ import { toriSVG, TORI_MOODS } from '../ui/tori.js';
 import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS } from '../ui/character.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
 import { ITEMS } from './play.js';
+import { adjustCoins, equipped, gameCoinsOn, DEFAULT_SHOP, WEAPONS, CARS, owns } from '../logic/shop.js';
 
 let unlocked = false;
 export const unlockSettings = () => (unlocked = true);
@@ -21,7 +22,7 @@ export const unlockSettings = () => (unlocked = true);
 const TABS = [
   ['tasks', '📝 할 일'],
   ['checks', '✅ 오늘 체크'],
-  ['stickers', '⭐ 스티커·소원'],
+  ['stickers', '⭐ 스티커·코인'],
   ['game', '🎮 게임'],
   ['english', '🔤 영어'],
   ['character', '🐱 캐릭터'],
@@ -165,7 +166,7 @@ export default function settings(root, ctx, args) {
     return `<section class="set-sec">
       <h2>${koreanDate(k)} 체크 상태</h2>
       <p class="help">아이는 체크한 뒤 5초 안에만 되돌릴 수 있어요. 잘못 체크된 것은 여기서 고쳐 주세요.<br>
-      (이미 받은 스티커는 자동으로 빠지지 않아요 — 필요하면 «스티커·소원» 에서 조정)</p>
+      (이미 받은 스티커는 자동으로 빠지지 않아요 — 필요하면 «스티커·코인» 에서 조정)</p>
       <ul class="set-list">${list
         .map(
           (t) => `<li class="set-row"><span class="row-icon">${esc(t.icon)}</span><span class="row-main"><b>${esc(t.title)}</b></span>
@@ -207,7 +208,22 @@ export default function settings(root, ctx, args) {
         .join('') || '<li class="muted">아직 없어요</li>'}</ul>
     </section>
     <section class="set-sec">
-      <h2>아이템 보관함</h2>
+      <h2>코인 · 장비</h2>
+      <div class="stat-row">
+        <div class="stat"><b>${s.coins}</b><span>가진 코인</span></div>
+        <div class="stat"><b>${gameCoinsOn(s, k)} / ${s.shop.dailyGameCap}</b><span>오늘 게임 코인</span></div>
+        <div class="stat"><b>${esc(equipped(s, 'weapon').name)}</b><span>무기 (${WEAPONS.filter((x) => owns(s, x.id)).length}/${WEAPONS.length})</span></div>
+        <div class="stat"><b>${esc(equipped(s, 'car').name)}</b><span>자동차 (${CARS.filter((x) => owns(s, x.id)).length}/${CARS.length})</span></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" data-act="coinAdj" data-d="-10">코인 −10</button>
+        <button class="btn" data-act="coinAdj" data-d="10">코인 ＋10</button>
+        <button class="btn" data-act="coinAdj" data-d="50">코인 ＋50</button>
+      </div>
+      <p class="help">코인 규칙은 «🎮 게임» 탭에서 바꿀 수 있어요.</p>
+    </section>
+    <section class="set-sec">
+      <h2>보물 (게임에서 얻은 것)</h2>
       <p>${s.items.length ? Object.entries(s.items.reduce((a, it) => ((a[it.kind] = (a[it.kind] || 0) + 1), a), {})).map(([kk, n]) => `${ITEMS[kk]?.icon || '❔'} ${ITEMS[kk]?.name || kk} ×${n}`).join(' · ') : '아직 없어요'}</p>
     </section>`;
   }
@@ -236,6 +252,18 @@ export default function settings(root, ctx, args) {
       <h2>«섞어서» 에서 영어 문제 비율</h2>
       <div class="num-grid"><label>영어 (%)<input type="number" data-g="englishShare" min="0" max="100" step="10" value="${g.englishShare}"></label></div>
       <button class="btn" data-act="gameReset">기본값으로 (90초 · 10문제 · 8개 · 50/30/20)</button>
+    </section>
+    <section class="set-sec">
+      <h2>코인 규칙</h2>
+      <div class="num-grid">
+        <label>맞힐 때마다<input type="number" data-c="perCorrect" min="0" max="10" value="${store.get().shop.perCorrect}"></label>
+        <label>게임에서 이기면<input type="number" data-c="perWin" min="0" max="100" value="${store.get().shop.perWin}"></label>
+        <label>할 일 다 하면<input type="number" data-c="perTodo" min="0" max="200" value="${store.get().shop.perTodo}"></label>
+        <label>게임·영어 하루 최대<input type="number" data-c="dailyGameCap" min="0" max="1000" step="10" value="${store.get().shop.dailyGameCap}"></label>
+      </div>
+      <p class="help">게임과 영어 놀이로 모으는 코인에만 하루 최대가 있어요(게임만 오래 하지 않게). 할 일 코인은 따로예요.<br>
+      좋은 무기·자동차를 가지면 이길 때 코인을 1~5개 더 받아요. 문제 난이도는 그대로예요.</p>
+      <button class="btn" data-act="shopReset">기본값으로 (1 · 10 · 20 · 하루 60)</button>
     </section>`;
   }
 
@@ -437,6 +465,15 @@ export default function settings(root, ctx, args) {
       });
       repaint();
     },
+    coinAdj(b) {
+      store.update((s) => adjustCoins(s, Number(b.dataset.d)));
+      repaint();
+    },
+    shopReset() {
+      store.update((s) => (s.shop = { ...DEFAULT_SHOP }));
+      toast('기본값으로 돌렸어요');
+      repaint();
+    },
     adj(b) {
       store.update((s) => adjustManual(s, Number(b.dataset.d), k, Date.now()));
       repaint();
@@ -536,7 +573,12 @@ export default function settings(root, ctx, args) {
   // 입력값 바로 저장 (게임 숫자, 체크 스위치, 라디오 등)
   async function onChange(e) {
     const t = e.target;
-    if (t.dataset.g || t.dataset.r) {
+    if (t.dataset.c) {
+      const n = Math.round(Number(t.value));
+      const max = { perCorrect: 10, perWin: 100, perTodo: 200, dailyGameCap: 1000 }[t.dataset.c];
+      if (Number.isFinite(n)) store.update((s) => (s.shop[t.dataset.c] = Math.max(0, Math.min(max, n))));
+      repaint();
+    } else if (t.dataset.g || t.dataset.r) {
       store.update((s) => {
         const n = Math.round(Number(t.value));
         if (!Number.isFinite(n)) return;
