@@ -80,6 +80,7 @@ export function migrate(s) {
     equip: { ...d.equip, ...(s.equip || {}) },
     adv: { ...d.adv, ...(s.adv || {}) },
     wishes: (s.wishes || []).map((w) => ({ ...w })),
+    coins: Number.isFinite(+s.coins) ? Math.max(0, Math.floor(+s.coins)) : 0, // 백업에서 글자가 와도 숫자로
   }));
 }
 

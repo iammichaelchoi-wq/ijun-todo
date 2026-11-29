@@ -811,7 +811,7 @@ export default function settings(root, ctx, args) {
         const ns = store.parseBackup(text); // 형식 확인
         const imgN = Array.isArray(data.images) ? data.images.length : 0;
         const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-        const summary = `할 일 <b>${ns.routines.length}개</b> · 스티커 <b>${ns.stickers.length}개</b> · 코인 <b>${ns.coins}</b> · 그림 <b>${imgN}장</b>${when ? `<br>백업한 때: ${esc(when)}` : ''}`;
+        const summary = `할 일 <b>${ns.routines.length}개</b> · 스티커 <b>${ns.stickers.length}개</b> · 코인 <b>${Number(ns.coins) || 0}</b> · 그림 <b>${imgN}장</b>${when ? `<br>백업한 때: ${esc(when)}` : ''}`;
         const ok = await confirmBox(
           `이 백업으로 지금 데이터를 바꿀까요?<br>${summary}${imgN ? '' : '<br>그림이 없는 백업이라 지금 넣어 둔 그림은 그대로 둬요.'}<br>비밀번호도 백업 때 비밀번호로 바뀌어요.`,
           '복원하기',

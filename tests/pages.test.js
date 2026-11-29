@@ -83,3 +83,10 @@ test('백업에서 온 이상한 쪽 값은 숫자로 고친다 (화면에 HTML 
   assert.equal(s.pageSet['<x>'], undefined);
   assert.equal(pageLabel({ from: bad, to: bad }), 'P1');
 });
+
+test('백업의 코인이 글자면 숫자로 고친다', async () => {
+  const { migrate } = await import('../js/store.js');
+  assert.equal(migrate({ routines: [], stickers: [], coins: '<b>x</b>' }).coins, 0);
+  assert.equal(migrate({ routines: [], stickers: [], coins: '42' }).coins, 42);
+  assert.equal(migrate({ routines: [], stickers: [], coins: -5 }).coins, 0);
+});
