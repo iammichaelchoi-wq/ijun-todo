@@ -208,7 +208,7 @@ export default function home(root, ctx) {
         ${view === k && pendingDay() ? `<div class="inspect-bar"><span class="ib-star">⭐</span><span class="ib-txt">${pendingDay() === k ? '오늘' : '어제'} 할 일 다 했어! 엄마한테 검사 받으면 별을 받아요<small>엄마(아빠)가 비밀번호를 누르고 확인해요</small></span><button class="btn primary" data-act="inspect">👩 검사 받기</button></div>` : ''}
         ${view === k ? questHTML(s) : ''}
         ${view !== k ? `<div class="day-note">${view < k ? `${dayWord || md} 기록이에요. 체크는 오늘만 할 수 있어요.` : `${dayWord || md} 할 일 미리 보기예요. 체크는 그날 할 수 있어요.`} <button class="mini" data-act="day" data-d="0">오늘로 돌아가기</button></div>` : ''}
-        <div class="tasks ${tasks.length > 6 ? 'many' : ''} ${view !== k ? 'preview' : ''}">
+        <div class="tasks ${tasks.length > 6 ? 'many' : ''} ${view !== k ? 'preview' : ''}" style="--rows:${Math.max(4, Math.ceil(tasks.length / 2))}">
           ${tasks.length ? tasks.map((t) => cardHTML(t, checks, now)).join('') : '<div class="empty">오늘은 할 일이 없어요 🎉<br><small>엄마 아빠가 «✏️ 할 일 바꾸기»에서 넣어 줄 거예요</small></div>'}
         </div>
       </main>
