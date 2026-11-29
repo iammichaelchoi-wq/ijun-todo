@@ -8,7 +8,7 @@ import { characterHTML, setMood } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { runTimer } from '../ui/timer.js';
 import { celebrate } from '../ui/celebrate.js';
-import { pinPad } from '../ui/pinpad.js';
+import { pinPad, resetPin, FORGOT } from '../ui/pinpad.js';
 import { unlockSettings } from './settings.js';
 import { earnTodoCoins, revokeTodoCoins, DEFAULT_SHOP } from '../logic/shop.js';
 
@@ -165,13 +165,11 @@ export default function home(root, ctx) {
 
   async function openSettings(path = 'settings') {
     const lock = store.get().pinLock;
-    if (Date.now() < lock.until) {
-      toast(`잠겨 있어요. ${Math.ceil((lock.until - Date.now()) / 60_000)}분 뒤에 다시 해 주세요`);
-      return;
-    }
+    const locked = Date.now() < lock.until;
     const pin = await pinPad({
       title: '부모님 확인',
-      sub: '비밀번호 4자리를 눌러 주세요',
+      sub: locked ? `비밀번호를 여러 번 틀려서 ${Math.ceil((lock.until - Date.now()) / 60_000)}분 동안 잠겨 있어요` : '비밀번호 4자리를 눌러 주세요',
+      forgot: true,
       check: (p) => {
         if (Date.now() < store.get().pinLock.until) return false;
         if (p === store.get().pin) return true;
@@ -187,6 +185,17 @@ export default function home(root, ctx) {
         return false;
       },
     });
+    if (pin === FORGOT) {
+      const np = await resetPin();
+      if (!np) return;
+      store.update((st) => {
+        st.pin = np;
+        st.pinLock = { wrong: 0, until: 0, level: 0 };
+      });
+      toast('새 비밀번호로 바꿨어요');
+      unlockSettings();
+      return ctx.go(path);
+    }
     if (pin) {
       store.update((st) => (st.pinLock = { wrong: 0, until: 0, level: 0 }));
       unlockSettings();

@@ -789,3 +789,4 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 .mini.strong { border-color: #344054; color: #344054; font-weight: 800; }
 .set-row.skipped-soft { opacity: .6; }
 .ts-wish { cursor: pointer; }
+.pin-forgot { display: block; margin: 12px auto 0; background: none; border: 0; color: #475467; text-decoration: underline; font: inherit; font-size: .95rem; cursor: pointer; }
