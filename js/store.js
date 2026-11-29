@@ -30,6 +30,7 @@ export function defaultState() {
     character: 'auto', // auto: 넣은 이미지와 토리를 번갈아 / tori: 토리만
     routines: defaultRoutines(),
     todayTasks: [], // {id,title,icon,date,timer,reps}
+    skips: {}, // { 'YYYY-MM-DD': [루틴 id] } — 그날만 빼는 루틴
     checks: {}, // { 'YYYY-MM-DD': { taskId: 체크한 시각 } }
     days: {}, // { 'YYYY-MM-DD': { todo: 시각, bonus: 시각 } } — 달력 기록
     stickers: [], // {date, kind:'todo'|'bonus'|'manual', at}
@@ -40,6 +41,7 @@ export function defaultState() {
     owned: [], // 상점에서 산 것 (무료 기본 장비는 빼고)
     equip: { weapon: 'bow0', car: 'car0' },
     shop: { ...DEFAULT_SHOP },
+    adv: { level: 1, kills: 0 }, // 몬스터 게임 모험 레벨
     pinLock: { wrong: 0, until: 0, level: 0 }, // 비밀번호 틀림 잠금 (앱을 껐다 켜도 유지)
     game: {
       seconds: 90,
@@ -71,6 +73,7 @@ export function migrate(s) {
     english: { ...d.english, ...(s.english || {}) },
     shop: { ...d.shop, ...(s.shop || {}) },
     equip: { ...d.equip, ...(s.equip || {}) },
+    adv: { ...d.adv, ...(s.adv || {}) },
   };
 }
 

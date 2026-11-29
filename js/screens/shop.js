@@ -8,6 +8,9 @@ import { carSVG, weaponHTML } from '../ui/gear.js';
 import * as sound from '../ui/sound.js';
 import { confetti } from '../ui/confetti.js';
 import { ITEMS } from './play.js';
+import { levelOf, titleOf } from '../logic/battle.js';
+
+const powerHTML = (w) => `<span class="gear-power">⚔ 공격력 ${'●'.repeat(w.power)}<i>${'●'.repeat(5 - w.power)}</i>${w.crit ? `<em class="gear-crit">치명타 ${Math.round(w.crit * 100)}%</em>` : ''}</span>`;
 
 const TABS = [
   ['bag', '🎒 나의 가방'],
@@ -24,7 +27,7 @@ export default function shop(root, ctx, args) {
     const have = owns(s, it.id);
     const on = equipped(s, slot).id === it.id;
     const pic = slot === 'car' ? carSVG(it) : weaponHTML(it, 'big');
-    const perk = it.bonus ? `이기면 🪙 +${it.bonus} 더` : '기본 장비';
+    const perk = (slot === 'weapon' ? powerHTML(it) : '') + (it.bonus ? `이기면 🪙 +${it.bonus} 더` : '기본 장비');
     let btn;
     if (on) btn = '<span class="gear-state on">✔ 장착 중</span>';
     else if (have) btn = '<span class="gear-state">장착하기</span>';
@@ -76,13 +79,14 @@ export default function shop(root, ctx, args) {
       <section class="panel bag-hero">
         ${characterHTML('happy', 'bag-char')}
         <div class="bag-gear">
-          <div class="bag-slot" data-act="tab" data-t="weapon">${weaponHTML(w, 'mid')}<div><small>무기</small><b>${esc(w.name)}</b></div></div>
+          <div class="bag-slot" data-act="tab" data-t="weapon">${weaponHTML(w, 'mid')}<div><small>무기 · 공격력 ${w.power}</small><b>${esc(w.name)}</b></div></div>
           <div class="bag-slot" data-act="tab" data-t="car"><span class="slot-car">${carSVG(c)}</span><div><small>자동차</small><b>${esc(c.name)}</b></div></div>
         </div>
         <div class="bag-coins">
           <div>${coinHTML(s.coins)}</div>
           <small>오늘 게임 코인 ${today} / ${cap}${today >= cap ? ' · 오늘은 다 모았어! 내일 또!' : ''}</small>
         </div>
+        <p class="adv-line">⚔ 모험 레벨 Lv.${levelOf(s)} · ${esc(titleOf(levelOf(s)))} · 물리친 몬스터 ${s.adv?.kills || 0}마리</p>
         <p class="legend">무기 ${ownedW}/${WEAPONS.length} · 자동차 ${ownedC}/${CARS.length}</p>
       </section>
       <section class="panel bag">

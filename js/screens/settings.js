@@ -2,7 +2,7 @@
 
 import * as store from '../store.js';
 import { newId } from '../store.js';
-import { tasksFor, checksFor, check, uncheck, isAllDone } from '../logic/day.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday } from '../logic/day.js';
 import { wishProgress, adjustManual, useWish, awardTodo, PER_WISH } from '../logic/stickers.js';
 import { DEFAULT_RATIO } from '../logic/quiz-math.js';
 import { WORDS, PHRASES } from '../data/words.js';
@@ -38,50 +38,87 @@ export default function settings(root, ctx, args) {
     return;
   }
   let tab = TABS.some(([id]) => id === args[0]) ? args[0] : 'tasks';
-  let addTarget = 'routine'; // 프리셋을 어디에 추가할지
   const k = ctx.today();
+  // 할 일 탭에서 보고 있는 날 (오늘부터 7일). 주소에 #/settings/tasks/2026-12-01 처럼 올 수도 있다
+  let planDay = /^\d{4}-\d{2}-\d{2}$/.test(args[1] || '') && args[1] >= k ? args[1] : k;
 
   // ───────── 할 일 ─────────
+  const daysText = (d) => (!d || d.length === 7 || d.length === 0 ? '매일' : d.slice().sort().map(dayName).join('·'));
+  const timerText = (t) => (t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : '');
+  const dayLabel = (d) => (d === k ? '오늘' : d === addDays(k, 1) ? '내일' : `${+d.slice(5, 7)}/${+d.slice(8)}`);
+
   function tasksTab() {
     const s = store.get();
-    const once = s.todayTasks.filter((t) => t.date >= k).sort((a, b) => a.date.localeCompare(b.date));
-    const daysText = (d) => (!d || d.length === 7 || d.length === 0 ? '매일' : d.slice().sort().map(dayName).join('·'));
-    const row = (t, kind, i, n) => `<li class="set-row">
-      <span class="row-icon">${esc(t.icon)}</span>
-      <span class="row-main"><b>${esc(t.title)}</b>
-        <small>${kind === 'routine' ? daysText(t.days) : koreanDate(t.date)}${t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : ''}</small></span>
-      ${kind === 'routine' ? `<button class="mini" data-act="move" data-id="${t.id}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button>
-      <button class="mini" data-act="move" data-id="${t.id}" data-d="1" ${i === n - 1 ? 'disabled' : ''} aria-label="아래로">▼</button>` : ''}
-      <button class="mini" data-act="edit" data-kind="${kind}" data-id="${t.id}">수정</button>
-      <button class="mini del" data-act="del" data-kind="${kind}" data-id="${t.id}" aria-label="삭제">🗑</button>
-    </li>`;
+    let first = k; // 7칸 안에 보고 있는 날이 들어오게
+    while (addDays(first, 6) < planDay) first = addDays(first, 1);
+    const strip = Array.from({ length: 7 }, (_, i) => addDays(first, i))
+      .map((d) => {
+        const n = tasksFor(s, d).length;
+        return `<button class="pday ${d === planDay ? 'on' : ''}" data-act="planDay" data-d="${d}"><b>${dayLabel(d)}</b><small>${dayName(weekday(d))} · ${n}개</small></button>`;
+      })
+      .join('');
+    // 그날 목록: 매일 루틴(뺄 수 있음) + 그날만 할 일
+    const routineRows = routinesOn(s, planDay)
+      .map((t) => {
+        const off = isSkipped(s, planDay, t.id);
+        return `<li class="set-row ${off ? 'skipped' : ''}">
+          <span class="row-icon">${esc(t.icon)}</span>
+          <span class="row-main"><b>${esc(t.title)}</b><small>매일 루틴 (${daysText(t.days)})${timerText(t)}${off ? ' · 이날은 빼요' : ''}</small></span>
+          <button class="mini" data-act="skip" data-id="${t.id}">${off ? '다시 넣기' : '이날 빼기'}</button>
+        </li>`;
+      })
+      .join('');
+    const onceRows = s.todayTasks
+      .filter((t) => t.date === planDay)
+      .map(
+        (t) => `<li class="set-row">
+          <span class="row-icon">${esc(t.icon)}</span>
+          <span class="row-main"><b>${esc(t.title)}</b><small>${dayLabel(planDay)}만${timerText(t)}</small></span>
+          <button class="mini" data-act="edit" data-kind="once" data-id="${t.id}">수정</button>
+          <button class="mini del" data-act="del" data-kind="once" data-id="${t.id}" aria-label="삭제">🗑</button>
+        </li>`,
+      )
+      .join('');
+    const hasOnce = s.todayTasks.some((t) => t.date === planDay);
+    const next = addDays(planDay, 1);
     return `
       <section class="set-sec">
-        <h2>빠르게 추가</h2>
-        <div class="seg">
-          <button class="${addTarget === 'routine' ? 'on' : ''}" data-act="target" data-t="routine">매일 루틴에</button>
-          <button class="${addTarget === 'once' ? 'on' : ''}" data-act="target" data-t="once">오늘만 할 일에</button>
-        </div>
+        <h2>날짜별 할 일 <small>날짜를 누르고, 그날 할 일을 넣거나 빼세요</small></h2>
+        <div class="pdays">${strip}</div>
+        <h3 class="plan-title">${dayLabel(planDay)} (${koreanDate(planDay)}) 이준이 화면에 나올 할 일 <b>${tasksFor(s, planDay).length}개</b></h3>
+        <ul class="set-list">${routineRows}${onceRows}${routineRows || onceRows ? '' : '<li class="muted">없어요</li>'}</ul>
+        <p class="hint">${dayLabel(planDay)}만 할 일 추가 — 누르면 바로 들어가요</p>
         <div class="presets">${PRESETS.map((p, i) => `<button class="preset" data-act="preset" data-i="${i}"><span>${p.icon}</span>${esc(p.title)}</button>`).join('')}</div>
-        <button class="btn primary" data-act="new">＋ 직접 입력하기</button>
+        <div class="btn-row">
+          <button class="btn primary" data-act="new">＋ ${dayLabel(planDay)} 할 일 직접 쓰기</button>
+          ${hasOnce ? `<button class="btn" data-act="copyNext">📋 ${dayLabel(planDay)}만 할 일 → ${dayLabel(next)}로 복사</button>` : ''}
+        </div>
       </section>
       <section class="set-sec">
-        <h2>매일 루틴 <small>날짜가 바뀌면 체크가 새로 시작돼요</small></h2>
-        <ul class="set-list">${s.routines.map((t, i) => row(t, 'routine', i, s.routines.length)).join('') || '<li class="muted">없어요</li>'}</ul>
-      </section>
-      <section class="set-sec">
-        <h2>오늘만 할 일 <small>정한 날짜에만 나와요</small></h2>
-        <ul class="set-list">${once.map((t) => row(t, 'once')).join('') || '<li class="muted">없어요</li>'}</ul>
+        <h2>매일 루틴 <small>요일에 맞춰 매일 자동으로 나와요 · 날짜가 바뀌면 체크가 새로 시작돼요</small></h2>
+        <ul class="set-list">${s.routines
+          .map(
+            (t, i) => `<li class="set-row">
+          <span class="row-icon">${esc(t.icon)}</span>
+          <span class="row-main"><b>${esc(t.title)}</b><small>${daysText(t.days)}${timerText(t)}</small></span>
+          <button class="mini" data-act="move" data-id="${t.id}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button>
+          <button class="mini" data-act="move" data-id="${t.id}" data-d="1" ${i === s.routines.length - 1 ? 'disabled' : ''} aria-label="아래로">▼</button>
+          <button class="mini" data-act="edit" data-kind="routine" data-id="${t.id}">수정</button>
+          <button class="mini del" data-act="del" data-kind="routine" data-id="${t.id}" aria-label="삭제">🗑</button>
+        </li>`,
+          )
+          .join('') || '<li class="muted">없어요</li>'}</ul>
+        <button class="btn" data-act="newRoutine">＋ 매일 루틴 추가</button>
       </section>`;
   }
 
   async function editTask(kind, existing) {
-    const t = existing ? { ...existing } : { title: '', icon: '⭐', days: [0, 1, 2, 3, 4, 5, 6], timer: 0, reps: 1, date: k };
+    const t = existing ? { ...existing } : { title: '', icon: '⭐', days: [0, 1, 2, 3, 4, 5, 6], timer: 0, reps: 1, date: planDay };
     const isNew = !existing;
     const res = await modal(
       `<h2>${isNew ? '할 일 추가' : '할 일 수정'}</h2>
        ${isNew ? `<div class="seg"><label><input type="radio" name="kind" value="routine" ${kind === 'routine' ? 'checked' : ''}> 매일 루틴</label>
-         <label><input type="radio" name="kind" value="once" ${kind === 'once' ? 'checked' : ''}> 오늘만 할 일</label></div>` : ''}
+         <label><input type="radio" name="kind" value="once" ${kind === 'once' ? 'checked' : ''}> 정한 날짜에만</label></div>` : ''}
        <label class="fld">이름<input name="title" maxlength="40" value="${esc(t.title)}" placeholder="예: 줄넘기 100번"></label>
        <div class="fld">아이콘 <span class="icon-now">${esc(t.icon)}</span>
          <div class="icon-grid">${ICONS.map((ic) => `<button type="button" class="ic ${ic === t.icon ? 'on' : ''}" data-ic="${ic}">${ic}</button>`).join('')}</div></div>
@@ -426,20 +463,30 @@ export default function settings(root, ctx, args) {
       tab = b.dataset.t;
       paint();
     },
-    target(b) {
-      addTarget = b.dataset.t;
+    planDay(b) {
+      planDay = b.dataset.d;
       repaint();
     },
     preset(b) {
       const p = PRESETS[+b.dataset.i];
-      store.update((s) => {
-        if (addTarget === 'routine') s.routines.push({ id: newId('r'), title: p.title, icon: p.icon, days: [0, 1, 2, 3, 4, 5, 6], timer: 0, reps: 1 });
-        else s.todayTasks.push({ id: newId('o'), title: p.title, icon: p.icon, date: k, timer: 0, reps: 1 });
-      });
-      toast(`«${p.title}» 을(를) ${addTarget === 'routine' ? '매일 루틴' : '오늘만 할 일'}에 추가했어요`);
+      store.update((s) => s.todayTasks.push({ id: newId('o'), title: p.title, icon: p.icon, date: planDay, timer: 0, reps: 1 }));
+      toast(`«${p.title}» 을(를) ${dayLabel(planDay)} 할 일에 넣었어요`);
       repaint();
     },
-    new: () => editTask(addTarget, null),
+    new: () => editTask('once', null),
+    newRoutine: () => editTask('routine', null),
+    skip(b) {
+      const off = store.update((s) => toggleSkip(s, planDay, b.dataset.id));
+      toast(off ? `${dayLabel(planDay)}은 빼요` : '다시 넣었어요');
+      repaint();
+    },
+    copyNext() {
+      const to = addDays(planDay, 1);
+      const n = store.update((s) => copyOnceTo(s, planDay, to, () => newId('o')));
+      toast(n ? `${dayLabel(to)}로 ${n}개 복사했어요` : '이미 다 있어요');
+      planDay = to;
+      repaint();
+    },
     edit(b) {
       const s = store.get();
       const list = b.dataset.kind === 'routine' ? s.routines : s.todayTasks;

@@ -61,3 +61,27 @@ test('오래된 체크와 지난 오늘만 할 일 정리', () => {
   assert.deepEqual(Object.keys(s.checks), [MON]);
   assert.deepEqual(s.todayTasks.map((t) => t.id), ['y']);
 });
+
+import { toggleSkip, isSkipped, copyOnceTo, routinesOn } from '../js/logic/day.js';
+
+test('루틴을 그날만 뺄 수 있고, 다른 날은 그대로', () => {
+  const s = defaultState();
+  const id = s.routines[0].id;
+  assert.equal(toggleSkip(s, '2026-11-30', id), true);
+  assert.ok(!tasksFor(s, '2026-11-30').some((t) => t.id === id));
+  assert.ok(tasksFor(s, '2026-12-01').some((t) => t.id === id));
+  assert.ok(routinesOn(s, '2026-11-30').some((t) => t.id === id)); // 설정 화면에는 남아 있음
+  assert.equal(toggleSkip(s, '2026-11-30', id), false);
+  assert.equal(isSkipped(s, '2026-11-30', id), false);
+  assert.deepEqual(s.skips, {});
+});
+
+test('그날만 할 일을 다음 날로 복사 (중복은 건너뜀)', () => {
+  const s = defaultState();
+  s.todayTasks.push({ id: 'a', title: '피아노', icon: '🎹', date: '2026-11-30' });
+  let n = 0;
+  const mk = () => `c${n++}`;
+  assert.equal(copyOnceTo(s, '2026-11-30', '2026-12-01', mk), 1);
+  assert.equal(copyOnceTo(s, '2026-11-30', '2026-12-01', mk), 0);
+  assert.equal(tasksFor(s, '2026-12-01').filter((t) => t.kind === 'once').length, 1);
+});

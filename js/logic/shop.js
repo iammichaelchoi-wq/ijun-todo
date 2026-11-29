@@ -1,17 +1,17 @@
 // 코인 · 상점 · 장비
 // 코인은 게임에서 맞힌 개수·승리, 할 일 다 하기로 모은다.
 // 게임에서 모으는 코인은 하루 한도가 있다 (게임만 계속하지 않게). 할 일 코인은 한도와 따로.
-// 좋은 무기/자동차는 이길 때 코인을 더 준다 (문제 난이도는 그대로).
+// 무기: 공격력(power)·치명타(crit)가 다르다 (logic/battle.js). 좋은 무기/자동차는 이길 때 코인도 조금 더.
 
 export const WEAPONS = [
-  { id: 'bow0', name: '나무 활', icon: '🏹', shot: '➶', color: '#8a5a2b', price: 0, bonus: 0 },
-  { id: 'bow1', name: '사냥꾼의 활', icon: '🏹', shot: '➶', color: '#2e7d32', price: 50, bonus: 1 },
-  { id: 'sword1', name: '기사의 칼', icon: '🗡️', shot: '🗡️', color: '#607d8b', price: 90, bonus: 1 },
-  { id: 'bow2', name: '불꽃 활', icon: '🔥', shot: '🔥', color: '#e65100', price: 150, bonus: 2 },
-  { id: 'bow3', name: '얼음 활', icon: '❄️', shot: '❄️', color: '#0288d1', price: 230, bonus: 3 },
-  { id: 'sword2', name: '용사의 대검', icon: '⚔️', shot: '⚔️', color: '#455a64', price: 300, bonus: 3 },
-  { id: 'bow4', name: '번개 활', icon: '⚡', shot: '⚡', color: '#f9a825', price: 380, bonus: 4 },
-  { id: 'bow5', name: '별빛 활', icon: '🌟', shot: '🌟', color: '#c9a227', price: 550, bonus: 5, legend: true },
+  { id: 'bow0', name: '나무 활', icon: '🏹', shot: '➶', color: '#8a5a2b', power: 1, crit: 0, fx: 'wood', price: 0, bonus: 0 },
+  { id: 'bow1', name: '사냥꾼의 활', icon: '🏹', shot: '➶', color: '#2e7d32', power: 2, crit: 0.1, fx: 'leaf', price: 50, bonus: 1 },
+  { id: 'sword1', name: '기사의 칼', icon: '🗡️', shot: '🗡️', color: '#607d8b', power: 2, crit: 0.15, fx: 'steel', price: 90, bonus: 1 },
+  { id: 'bow2', name: '불꽃 활', icon: '🔥', shot: '🔥', color: '#e65100', power: 3, crit: 0.15, fx: 'fire', price: 150, bonus: 2 },
+  { id: 'bow3', name: '얼음 활', icon: '❄️', shot: '❄️', color: '#0288d1', power: 3, crit: 0.25, fx: 'ice', price: 230, bonus: 3 },
+  { id: 'sword2', name: '용사의 대검', icon: '⚔️', shot: '⚔️', color: '#455a64', power: 4, crit: 0.15, fx: 'steel', price: 300, bonus: 3 },
+  { id: 'bow4', name: '번개 활', icon: '⚡', shot: '⚡', color: '#f9a825', power: 4, crit: 0.25, fx: 'bolt', price: 380, bonus: 4 },
+  { id: 'bow5', name: '별빛 활', icon: '🌟', shot: '🌟', color: '#c9a227', power: 5, crit: 0.3, fx: 'star', price: 550, bonus: 5, legend: true },
 ];
 
 export const CARS = [

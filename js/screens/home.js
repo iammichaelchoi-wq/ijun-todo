@@ -83,12 +83,13 @@ export default function home(root, ctx) {
             <div class="progress-text"><b>${done}</b> / ${total} 했어요</div>
             <div class="progress"><i style="width:${pct}%"></i></div>
           </div>
+          <button class="edit-tasks" data-act="editTasks" aria-label="할 일 바꾸기 (부모님)">✏️ 할 일 바꾸기</button>
           <button class="icon-btn ${s.music ? '' : 'off'}" data-act="music" aria-label="배경음악 켜기/끄기">🎵</button>
           <button class="icon-btn" data-act="sound" aria-label="효과음 켜기/끄기">${s.sound ? '🔊' : '🔇'}</button>
           <button class="icon-btn lock" data-hold="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
         </header>
         <div class="tasks ${tasks.length > 6 ? 'many' : ''}">
-          ${tasks.length ? tasks.map((t) => cardHTML(t, checks, now)).join('') : '<div class="empty">오늘은 할 일이 없어요 🎉<br><small>엄마가 설정에서 할 일을 넣어 줄 거예요</small></div>'}
+          ${tasks.length ? tasks.map((t) => cardHTML(t, checks, now)).join('') : '<div class="empty">오늘은 할 일이 없어요 🎉<br><small>엄마 아빠가 «✏️ 할 일 바꾸기»에서 넣어 줄 거예요</small></div>'}
         </div>
       </main>
     </div>`;
@@ -161,7 +162,7 @@ export default function home(root, ctx) {
     }
   }
 
-  async function openSettings() {
+  async function openSettings(path = 'settings') {
     const lock = store.get().pinLock;
     if (Date.now() < lock.until) {
       toast(`잠겨 있어요. ${Math.ceil((lock.until - Date.now()) / 60_000)}분 뒤에 다시 해 주세요`);
@@ -188,7 +189,7 @@ export default function home(root, ctx) {
     if (pin) {
       store.update((st) => (st.pinLock = { wrong: 0, until: 0, level: 0 }));
       unlockSettings();
-      ctx.go('settings');
+      ctx.go(path);
     }
   }
 
@@ -245,6 +246,10 @@ export default function home(root, ctx) {
       paint();
     },
     lock() {},
+    editTasks() {
+      sound.play('tap');
+      openSettings('settings/tasks');
+    },
   });
 
   paint();

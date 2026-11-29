@@ -26,11 +26,39 @@ export function weekday(key) {
   return parseKey(key).getDay();
 }
 
-/** 그날 보여줄 할 일: 요일이 맞는 루틴 + 그날만 할 일 */
-export function tasksFor(state, key) {
+/** 요일이 맞는 루틴 (그날 뺀 것 포함) */
+export function routinesOn(state, key) {
   const wd = weekday(key);
-  const routines = state.routines
-    .filter((t) => !t.days || t.days.length === 0 || t.days.includes(wd))
+  return state.routines.filter((t) => !t.days || t.days.length === 0 || t.days.includes(wd));
+}
+
+export const isSkipped = (state, key, id) => Boolean(state.skips?.[key]?.includes(id));
+
+/** 루틴을 그날만 빼거나 다시 넣는다 */
+export function toggleSkip(state, key, id) {
+  state.skips = state.skips || {};
+  const list = state.skips[key] || [];
+  state.skips[key] = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+  if (state.skips[key].length === 0) delete state.skips[key];
+  return isSkipped(state, key, id);
+}
+
+/** 그날만 할 일을 다음 날로 복사 (같은 이름은 건너뜀). @returns 복사한 개수 */
+export function copyOnceTo(state, from, to, makeId) {
+  const have = new Set(state.todayTasks.filter((t) => t.date === to).map((t) => t.title));
+  let n = 0;
+  for (const t of state.todayTasks.filter((x) => x.date === from)) {
+    if (have.has(t.title)) continue;
+    state.todayTasks.push({ ...t, id: makeId(), date: to });
+    n++;
+  }
+  return n;
+}
+
+/** 그날 보여줄 할 일: 요일이 맞는 루틴(그날 뺀 것 제외) + 그날만 할 일 */
+export function tasksFor(state, key) {
+  const routines = routinesOn(state, key)
+    .filter((t) => !isSkipped(state, key, t.id))
     .map((t) => ({ ...t, kind: 'routine' }));
   const once = state.todayTasks
     .filter((t) => t.date === key)
@@ -85,6 +113,9 @@ export function pruneOld(state, today, keepDays = 60) {
   const limit = addDays(today, -keepDays);
   for (const k of Object.keys(state.checks)) {
     if (k < limit) delete state.checks[k];
+  }
+  for (const k of Object.keys(state.skips || {})) {
+    if (k < limit) delete state.skips[k];
   }
   state.todayTasks = state.todayTasks.filter((t) => t.date >= limit);
 }

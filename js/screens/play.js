@@ -12,6 +12,7 @@ import { speak, stopSpeaking } from '../ui/speech.js';
 import { celebrate } from '../ui/celebrate.js';
 import { equipped, earnGameCoins, gameReward } from '../logic/shop.js';
 import { carSVG, weaponHTML } from '../ui/gear.js';
+import { MON_COUNT, hpOf, hitsNeeded, rollDamage, roundSeconds, levelOf, levelUp, addKills, titleOf, monsterHp } from '../logic/battle.js';
 
 export const ITEMS = {
   bow: { icon: '🏹', name: '용사의 활' },
@@ -39,9 +40,14 @@ export default function play(root, ctx, args) {
   const { seconds, questions } = s.game;
   const pass = Math.min(s.game.pass, questions);
   const allowed = questions - pass; // 틀려도 되는 개수
+  const isMon = theme === 'monster';
+  // 몬스터 게임: 레벨·무기 공격력에 따라 필요한 공격 횟수와 제한 시간이 정해진다
+  const level = levelOf(s);
   const pool = englishPool(s);
   const k = ctx.today();
   const weapon = equipped(s, 'weapon');
+  const hits = hitsNeeded(level, weapon.power);
+  const totalSec = isMon ? roundSeconds(s.game, hits) : seconds;
   const myCar = equipped(s, 'car');
   // 사진 캐릭터(예: 활 든 모습)면 무기 이모지를 겹치지 않고, 화살이 사진 속 활 위치에서 나간다
   const photoHero = isImageCharacter();
@@ -49,15 +55,18 @@ export default function play(root, ctx, args) {
   const useMonImg = monImgs.normal.length > 0 || !!monImgs.boss;
   // n번째 몬스터 모습. 마지막 한 마리는 보스(있으면)
   function monsterFace(n) {
-    if (!useMonImg) return MONSTERS[n % MONSTERS.length];
-    const isBoss = n === pass - 1 && monImgs.boss;
+    if (!useMonImg) return n === MON_COUNT - 1 ? '<b class="boss-emoji">🐲</b>' : MONSTERS[n % MONSTERS.length];
+    const isBoss = n === MON_COUNT - 1 && monImgs.boss;
     const url = isBoss ? monImgs.boss : monImgs.normal.length ? monImgs.normal[n % monImgs.normal.length] : monImgs.boss;
     return `<img src="${esc(url)}" alt="" draggable="false" class="${isBoss ? 'boss' : ''}">`;
   }
 
   let correct = 0;
   let wrong = 0;
-  let timeLeft = seconds * 1000;
+  let timeLeft = totalSec * 1000;
+  let monIdx = 0; // 지금 싸우는 몬스터
+  let monHp = hpOf(level, 0);
+  let kills = 0;
   let paused = true;
   let over = false;
   let q = null;
@@ -85,10 +94,10 @@ export default function play(root, ctx, args) {
     theme === 'monster'
       ? `<div class="scene monster-scene">
           <div class="hills"></div>
-          <div class="hero ${photoHero ? 'photo' : ''}">${characterHTML('cheer', 'hero-char')}${photoHero ? `<span class="hero-badge">${weaponHTML(weapon)}</span>` : weaponHTML(weapon, 'hero-bow')}</div>
-          <div class="monster ${useMonImg ? 'pic' : ''}"><span>${monsterFace(0)}</span><b class="boom">💥</b></div>
-          <div class="arrow ${weapon.shot === '➶' ? 'tilt' : 'spin'}" style="color:${weapon.color}">${weapon.shot}</div>
-          <div class="scene-info">남은 몬스터 <b class="m-left">${pass}</b></div>
+          <div class="hero ${photoHero ? 'photo' : ''} fx-${weapon.fx}" style="--w:${weapon.color}">${characterHTML('cheer', 'hero-char')}<i class="bow-glow"></i>${photoHero ? `<span class="hero-badge">${weaponHTML(weapon)}</span>` : weaponHTML(weapon, 'hero-bow')}</div>
+          <div class="monster ${useMonImg ? 'pic' : ''}"><div class="hpbar"><i></i><b></b></div><span>${monsterFace(0)}</span><b class="boom">💥</b></div>
+          <div class="arrow ${weapon.shot === '➶' ? 'tilt' : 'spin'} fx-${weapon.fx}" style="color:${weapon.color};--w:${weapon.color}">${weapon.shot}</div>
+          <div class="scene-info"><span class="lv">Lv.${level}</span> 남은 몬스터 <b class="m-left">${MON_COUNT}</b> · ⚔ 공격력 ${weapon.power}</div>
         </div>`
       : `<div class="scene race-scene">
           <div class="road">
@@ -102,25 +111,33 @@ export default function play(root, ctx, args) {
   root.innerHTML = `<div class="play play-${theme}">
     <header class="play-head">
       <button class="btn small" data-act="quit">✕ 그만</button>
-      <div class="time"><div class="time-bar"><i></i></div><b class="time-num">${seconds}</b></div>
-      <div class="score">⭕ <b class="sc-ok">0</b> / ${pass}</div>
+      <div class="time"><div class="time-bar"><i></i></div><b class="time-num">${totalSec}</b></div>
+      <div class="score">${isMon ? '⭕ <b class="sc-ok">0</b>' : `⭕ <b class="sc-ok">0</b> / ${pass}`}</div>
     </header>
     ${sceneHTML}
     <section class="question">
       <div class="q-prompt"></div>
       <div class="answers"></div>
     </section>
-    <div class="countdown"><span>3</span></div>
+    <div class="countdown">${isMon ? `<div class="cd-stage"><b>Lv.${level} ${esc(titleOf(level))}</b><small>몬스터 ${MON_COUNT}마리 · 체력 ${monsterHp(level)} (보스 ${monsterHp(level) * 2})<br>${esc(weapon.name)} 공격력 ${weapon.power} → 약 ${hits}번 맞히면 이겨!</small></div>` : ''}<span>3</span></div>
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
   const timeBar = $('.time-bar i');
   const timeNum = $('.time-num');
 
+  function paintHp() {
+    const max = hpOf(level, monIdx);
+    const bar = $('.hpbar');
+    bar.querySelector('i').style.width = `${(Math.max(0, monHp) / max) * 100}%`;
+    bar.querySelector('b').textContent = `${Math.max(0, monHp)} / ${max}`;
+    bar.classList.toggle('boss', monIdx === MON_COUNT - 1);
+  }
   function paintScene() {
-    $('.m-left').textContent = pass - correct;
+    $('.m-left').textContent = isMon ? MON_COUNT - kills : pass - correct;
     $('.sc-ok').textContent = correct;
-    if (theme === 'monster') {
+    if (isMon) {
+      paintHp();
       const steps = allowed + 1;
       const left = Math.max(0, steps - wrong);
       $('.monster').style.left = `${22 + (left / steps) * 62}%`;
@@ -129,7 +146,7 @@ export default function play(root, ctx, args) {
     }
   }
   function paintTime() {
-    const frac = Math.max(0, timeLeft / (seconds * 1000));
+    const frac = Math.max(0, timeLeft / (totalSec * 1000));
     timeBar.style.width = `${frac * 100}%`;
     timeBar.classList.toggle('low', frac < 0.25);
     timeNum.textContent = Math.ceil(timeLeft / 1000);
@@ -169,32 +186,97 @@ export default function play(root, ctx, args) {
     raf = requestAnimationFrame(loop);
   }
 
-  function shootAnim() {
+  // 무기별 이펙트 조각
+  const FX = {
+    wood: ['✦'],
+    leaf: ['🍃', '✦'],
+    steel: ['✨'],
+    fire: ['🔥', '🔥', '✨'],
+    ice: ['❄️', '💠'],
+    bolt: ['⚡', '✨'],
+    star: ['🌟', '✨', '⭐'],
+  };
+  function burst(x, y, crit) {
+    const scene = $('.scene');
+    const parts = FX[weapon.fx] || FX.wood;
+    const n = (weapon.power + 3) * (crit ? 2 : 1);
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('i');
+      p.className = 'fx-p';
+      p.textContent = parts[i % parts.length];
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 50 + Math.random() * (60 + weapon.power * 18);
+      p.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 30}px;font-size:${1 + Math.random() * (0.6 + weapon.power * 0.15)}rem;color:${weapon.color}`;
+      scene.appendChild(p);
+      later(() => p.remove(), 800);
+    }
+    if (weapon.fx === 'bolt' || crit) {
+      scene.classList.remove('flash');
+      void scene.offsetWidth;
+      scene.classList.add('flash');
+    }
+    if (crit || weapon.power >= 4) {
+      scene.classList.remove('shake');
+      void scene.offsetWidth;
+      scene.classList.add('shake');
+    }
+  }
+  function damagePop(x, y, dmg, crit) {
+    const d = document.createElement('div');
+    d.className = `dmg ${crit ? 'crit' : ''}`;
+    d.style.cssText = `left:${x}px;top:${y}px;--w:${weapon.color}`;
+    d.innerHTML = crit ? `<small>치명타!</small>-${dmg}` : `-${dmg}`;
+    $('.scene').appendChild(d);
+    later(() => d.remove(), 1000);
+  }
+
+  function shootAnim(dmg, crit, killed) {
     const arrow = $('.arrow');
     const mon = $('.monster');
+    const hero = $('.hero');
     sound.play('shoot');
+    hero.classList.remove('charge');
+    void hero.offsetWidth;
+    hero.classList.add('charge');
     arrow.style.transition = 'none';
     if (photoHero) {
       // 사진 속 활(캐릭터 오른쪽 위쯤)에서 출발
       const scene = $('.scene').getBoundingClientRect();
-      const h = $('.hero').getBoundingClientRect();
+      const h = hero.getBoundingClientRect();
       arrow.style.left = `${((h.left + h.width * 0.72 - scene.left) / scene.width) * 100}%`;
       arrow.style.top = `${h.top + h.height * 0.3 - scene.top}px`;
       arrow.style.bottom = 'auto';
     } else arrow.style.left = '16%';
     arrow.style.opacity = '1';
+    arrow.classList.add('fly');
     void arrow.offsetWidth;
     arrow.style.transition = 'left .32s linear';
     arrow.style.left = mon.style.left;
     later(() => {
       arrow.style.opacity = '0';
+      arrow.classList.remove('fly');
       sound.play('hit');
-      mon.classList.add('hit');
+      const sc = $('.scene').getBoundingClientRect();
+      const m = (mon.querySelector('img') || mon.querySelector('span')).getBoundingClientRect();
+      const x = m.left + m.width / 2 - sc.left;
+      const y = m.top + m.height * 0.4 - sc.top;
+      burst(x, y, crit);
+      damagePop(x, m.top - sc.top, dmg, crit);
+      monHp -= dmg;
+      paintHp();
+      if (weapon.fx === 'ice' || weapon.fx === 'fire') {
+        mon.classList.add(weapon.fx === 'ice' ? 'frozen' : 'burn');
+        later(() => mon.classList.remove('frozen', 'burn'), 650);
+      }
+      mon.classList.add(killed ? 'hit' : 'hurt');
     }, 320);
     later(() => {
-      mon.classList.remove('hit');
-      mon.querySelector('span').innerHTML = monsterFace(correct);
-      if (correct < pass) {
+      mon.classList.remove('hit', 'hurt');
+      if (!killed) return;
+      if (kills < MON_COUNT) {
+        monIdx = kills;
+        monHp = hpOf(level, monIdx);
+        mon.querySelector('span').innerHTML = monsterFace(monIdx);
         mon.classList.add('enter');
         mon.style.transition = 'none';
         mon.style.left = '100%';
@@ -218,7 +300,13 @@ export default function play(root, ctx, args) {
       correct++;
       sound.play('correct');
       if (q.sayAfter) speak(q.sayAfter);
-      if (theme === 'monster') shootAnim();
+      if (isMon) {
+        const { dmg, crit } = rollDamage(weapon);
+        const killed = monHp - dmg <= 0;
+        if (killed) kills++;
+        $('.m-left').textContent = MON_COUNT - kills;
+        shootAnim(dmg, crit, killed);
+      }
       else {
         sound.play('boost');
         const car = $('.car.mine');
@@ -227,7 +315,7 @@ export default function play(root, ctx, args) {
         paintScene();
       }
       $('.sc-ok').textContent = correct;
-      $('.m-left').textContent = pass - correct;
+      if (!isMon) $('.m-left').textContent = pass - correct;
     } else {
       wrong++;
       btn.classList.add('wrong');
@@ -244,7 +332,7 @@ export default function play(root, ctx, args) {
     }
     const delay = ok ? (theme === 'monster' ? 900 : 650) : 1100;
     later(() => {
-      if (correct >= pass) return finish(true);
+      if (isMon ? kills >= MON_COUNT : correct >= pass) return finish(true);
       if (wrong > allowed) return finish(false, 'wrong');
       showQuestion();
       paused = false;
@@ -261,6 +349,7 @@ export default function play(root, ctx, args) {
     const now = Date.now();
     const want = gameReward(store.get(), { correct, win, theme });
     const coins = store.update((st) => earnGameCoins(st, k, want));
+    if (isMon && kills) store.update((st) => addKills(st, kills));
     const coinLine = coins
       ? `<span class="rw-icon">🪙</span> 코인 +${coins}${coins < want ? ' (오늘 게임 코인 끝!)' : ''}`
       : want
@@ -280,9 +369,18 @@ export default function play(root, ctx, args) {
       if (got) rewards.unshift('<span class="rw-icon">🏅</span> 보너스 스티커 1개!');
       if (coinLine) rewards.push(coinLine);
       if (newWish) rewards.push('<span class="rw-icon">🎟</span> 소원권이 생겼어!');
+      let title = '1등으로 골인!';
+      let sub = hadBonus ? `${correct}개 맞혔어! (오늘 보너스 스티커는 이미 받았어 — 연습 성공!)` : `${correct}개 맞혔어! 정말 대단해!`;
+      if (isMon) {
+        const nl = store.update((st) => levelUp(st));
+        title = `레벨 업! Lv.${level} → Lv.${nl}`;
+        rewards.unshift(`<span class="rw-icon">⬆️</span> ${titleOf(nl) !== titleOf(level) ? `새 칭호 «${esc(titleOf(nl))}»!` : `Lv.${nl} ${esc(titleOf(nl))}`}`);
+        if (monsterHp(nl) > monsterHp(level)) rewards.push(`<span class="rw-icon">💪</span> 다음 몬스터는 더 튼튼해! (체력 ${monsterHp(nl)}) 상점에서 센 무기를 사 봐!`);
+        sub = `몬스터 ${MON_COUNT}마리를 다 물리쳤어! ${correct}개 맞혔어!`;
+      }
       const v = await celebrate({
-        title: theme === 'monster' ? '몬스터를 다 물리쳤다!' : '1등으로 골인!',
-        sub: hadBonus ? `${correct}개 맞혔어! (오늘 보너스 스티커는 이미 받았어 — 연습 성공!)` : `${correct}개 맞혔어! 정말 대단해!`,
+        title,
+        sub,
         rewards,
         buttons: [
           { label: '한 번 더!', value: 'again' },
@@ -294,7 +392,7 @@ export default function play(root, ctx, args) {
     const msg = why === 'time' ? '시간이 다 됐어!' : theme === 'monster' ? '몬스터가 너무 가까이 왔어!' : '아쉽게 2등!';
     const v = await celebrate({
       title: '아깝다! 한 번 더?',
-      sub: `${msg} ${correct}개 맞혔어. 조금만 더 하면 돼!`,
+      sub: isMon ? `${msg} 몬스터 ${kills}마리 물리쳤어. Lv.${level} 다시 도전!` : `${msg} ${correct}개 맞혔어. 조금만 더 하면 돼!`,
       mood: 'cheer',
       fail: true,
       rewards: coins ? [coinLine] : [],
@@ -311,6 +409,8 @@ export default function play(root, ctx, args) {
     const cd = $('.countdown');
     const span = cd.querySelector('span');
     const seq = ['3', '2', '1', '시작!'];
+    const wait = isMon ? 1800 : 0; // 레벨 안내를 먼저 보여 준다
+    if (wait) span.textContent = '';
     seq.forEach((t, i) =>
       later(() => {
         span.textContent = t;
@@ -318,14 +418,14 @@ export default function play(root, ctx, args) {
         void span.offsetWidth;
         span.classList.add('pulse');
         sound.play(i === seq.length - 1 ? 'start' : 'tick');
-      }, i * 700),
+      }, wait + i * 700),
     );
     later(() => {
       cd.remove();
       showQuestion();
       paused = false;
       lastT = 0;
-    }, seq.length * 700);
+    }, wait + seq.length * 700);
   }
 
   const off = delegate(root, {

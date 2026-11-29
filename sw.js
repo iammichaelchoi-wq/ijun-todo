@@ -2,7 +2,7 @@
 // 앱 파일을 고친 뒤 배포하면 다음에 앱을 열 때 자동으로 새 파일을 받아 온다(stale-while-revalidate).
 // 파일 목록을 바꿨다면 VERSION 숫자를 올려 주세요.
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `ijun-todo-${VERSION}`;
 
 const FILES = [
@@ -15,6 +15,7 @@ const FILES = [
   'js/logic/day.js',
   'js/logic/stickers.js',
   'js/logic/shop.js',
+  'js/logic/battle.js',
   'js/logic/random.js',
   'js/logic/quiz-math.js',
   'js/logic/quiz-english.js',
