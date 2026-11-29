@@ -47,6 +47,7 @@ export function defaultState() {
       seconds: 90,
       questions: 10,
       pass: 8,
+      maxHits: 15, // 몬스터 게임 한 판 최대 문제 수
       mathRatio: { ...DEFAULT_RATIO },
       englishShare: 50, // '섞기'에서 영어 비율(%)
       lastTheme: 'monster',

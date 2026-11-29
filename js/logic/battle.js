@@ -25,6 +25,16 @@ export function hitsNeeded(level, power) {
   return n;
 }
 
+/**
+ * 한 판 최대 문제 수(maxHits)를 넘지 않게 하는 공격력.
+ * 약한 무기로 높은 레벨에 가도 문제가 maxHits 개를 넘지 않는다 (센 무기는 여전히 더 적게 풀어도 된다).
+ */
+export function effectivePower(level, power, maxHits = 15) {
+  let p = Math.max(1, power);
+  while (hitsNeeded(level, p) > Math.max(MON_COUNT, maxHits)) p++;
+  return p;
+}
+
 /** 한 번 쏠 때 데미지. rnd: 0~1 난수 */
 export function rollDamage(weapon, rnd = Math.random) {
   const crit = rnd() < (weapon.crit || 0);

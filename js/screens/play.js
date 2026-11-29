@@ -12,7 +12,7 @@ import { speak, stopSpeaking } from '../ui/speech.js';
 import { celebrate } from '../ui/celebrate.js';
 import { equipped, earnGameCoins, gameReward } from '../logic/shop.js';
 import { carSVG, weaponHTML } from '../ui/gear.js';
-import { MON_COUNT, hpOf, hitsNeeded, rollDamage, roundSeconds, levelOf, levelUp, addKills, titleOf, monsterHp } from '../logic/battle.js';
+import { MON_COUNT, hpOf, hitsNeeded, effectivePower, rollDamage, roundSeconds, levelOf, levelUp, addKills, titleOf, monsterHp } from '../logic/battle.js';
 
 export const ITEMS = {
   bow: { icon: '🏹', name: '용사의 활' },
@@ -46,7 +46,11 @@ export default function play(root, ctx, args) {
   const pool = englishPool(s);
   const k = ctx.today();
   const weapon = equipped(s, 'weapon');
-  const hits = hitsNeeded(level, weapon.power);
+  // 한 판 최대 문제 수를 넘으면 '용기 보너스'로 공격력을 올려 준다
+  const power = effectivePower(level, weapon.power, s.game.maxHits);
+  const boosted = power > weapon.power;
+  const atk = { ...weapon, power };
+  const hits = hitsNeeded(level, power);
   const totalSec = isMon ? roundSeconds(s.game, hits) : seconds;
   const myCar = equipped(s, 'car');
   // 사진 캐릭터(예: 활 든 모습)면 무기 이모지를 겹치지 않고, 화살이 사진 속 활 위치에서 나간다
@@ -97,7 +101,7 @@ export default function play(root, ctx, args) {
           <div class="hero ${photoHero ? 'photo' : ''} fx-${weapon.fx}" style="--w:${weapon.color}">${characterHTML('cheer', 'hero-char')}<i class="bow-glow"></i>${photoHero ? `<span class="hero-badge">${weaponHTML(weapon)}</span>` : weaponHTML(weapon, 'hero-bow')}</div>
           <div class="monster ${useMonImg ? 'pic' : ''}"><div class="hpbar"><i></i><b></b></div><span>${monsterFace(0)}</span><b class="boom">💥</b></div>
           <div class="arrow ${weapon.shot === '➶' ? 'tilt' : 'spin'} fx-${weapon.fx}" style="color:${weapon.color};--w:${weapon.color}">${weapon.shot}</div>
-          <div class="scene-info"><span class="lv">Lv.${level}</span> 남은 몬스터 <b class="m-left">${MON_COUNT}</b> · ⚔ 공격력 ${weapon.power}</div>
+          <div class="scene-info"><span class="lv">Lv.${level}</span> 남은 몬스터 <b class="m-left">${MON_COUNT}</b> · ⚔ 공격력 ${power}${boosted ? ' (용기 보너스)' : ''}</div>
         </div>`
       : `<div class="scene race-scene">
           <div class="road">
@@ -119,7 +123,7 @@ export default function play(root, ctx, args) {
       <div class="q-prompt"></div>
       <div class="answers"></div>
     </section>
-    <div class="countdown">${isMon ? `<div class="cd-stage"><b>Lv.${level} ${esc(titleOf(level))}</b><small>몬스터 ${MON_COUNT}마리 · 체력 ${monsterHp(level)} (보스 ${monsterHp(level) * 2})<br>${esc(weapon.name)} 공격력 ${weapon.power} → 약 ${hits}번 맞히면 이겨!</small></div>` : ''}<span>3</span></div>
+    <div class="countdown">${isMon ? `<div class="cd-stage"><b>Lv.${level} ${esc(titleOf(level))}</b><small>몬스터 ${MON_COUNT}마리 · 체력 ${monsterHp(level)} (보스 ${monsterHp(level) * 2})<br>${esc(weapon.name)} 공격력 ${weapon.power}${boosted ? ` + 용기 보너스 ${power - weapon.power}` : ''} → 약 ${hits}번 맞히면 이겨!</small></div>` : ''}<span>3</span></div>
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
@@ -301,7 +305,7 @@ export default function play(root, ctx, args) {
       sound.play('correct');
       if (q.sayAfter) speak(q.sayAfter);
       if (isMon) {
-        const { dmg, crit } = rollDamage(weapon);
+        const { dmg, crit } = rollDamage(atk);
         const killed = monHp - dmg <= 0;
         if (killed) kills++;
         $('.m-left').textContent = MON_COUNT - kills;

@@ -119,3 +119,35 @@ export function pruneOld(state, today, keepDays = 60) {
   }
   state.todayTasks = state.todayTasks.filter((t) => t.date >= limit);
 }
+
+// ───── 요일별 할 일 (루틴의 days 로 저장) ─────
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const daysOf = (t) => (!t.days || t.days.length === 0 ? ALL_DAYS : t.days);
+
+/** 그 요일에 나오는 루틴 */
+export function routinesOnWeekday(state, wd) {
+  return state.routines.filter((t) => daysOf(t).includes(wd));
+}
+
+/** 루틴을 그 요일에서만 뺀다. 남은 요일이 없으면 루틴을 지운다. @returns 'removed' | 'deleted' | false */
+export function removeWeekday(state, id, wd) {
+  const t = state.routines.find((x) => x.id === id);
+  if (!t || !daysOf(t).includes(wd)) return false;
+  t.days = daysOf(t).filter((d) => d !== wd);
+  if (t.days.length === 0) {
+    state.routines = state.routines.filter((x) => x.id !== id);
+    return 'deleted';
+  }
+  return 'removed';
+}
+
+/** from 요일 목록을 to 요일에도 똑같이 (to 요일에만 있던 것은 그대로 둔다). @returns 새로 들어간 개수 */
+export function copyWeekday(state, from, to) {
+  let n = 0;
+  for (const t of routinesOnWeekday(state, from)) {
+    if (daysOf(t).includes(to)) continue;
+    t.days = [...daysOf(t), to].sort();
+    n++;
+  }
+  return n;
+}

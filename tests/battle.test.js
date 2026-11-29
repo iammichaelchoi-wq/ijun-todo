@@ -46,3 +46,17 @@ test('이기면 레벨 업, 옛 데이터는 Lv.1', () => {
   assert.equal(titleOf(1), '꼬마 모험가');
   assert.equal(titleOf(10), '전설의 궁수');
 });
+
+test('한 판 최대 문제 수를 넘지 않게 공격력을 올려 준다', async () => {
+  const { effectivePower } = await import('../js/logic/battle.js');
+  for (let lv = 1; lv <= 40; lv++) {
+    for (const w of WEAPONS) {
+      const p = effectivePower(lv, w.power, 15);
+      assert.ok(p >= w.power);
+      assert.ok(hitsNeeded(lv, p) <= 15);
+    }
+  }
+  assert.equal(effectivePower(1, 1, 15), 1); // 처음엔 보너스 없음 (10문제)
+  assert.equal(effectivePower(5, 1, 15), 2); // Lv5 나무 활: 원래 20문제 → 보너스
+  assert.ok(hitsNeeded(19, effectivePower(19, 5, 15)) < hitsNeeded(19, effectivePower(19, 1, 15))); // 센 무기가 여전히 유리
+});

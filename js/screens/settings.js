@@ -2,7 +2,7 @@
 
 import * as store from '../store.js';
 import { newId } from '../store.js';
-import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday } from '../logic/day.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday, routinesOnWeekday, removeWeekday, copyWeekday } from '../logic/day.js';
 import { wishProgress, adjustManual, useWish, awardTodo, PER_WISH } from '../logic/stickers.js';
 import { DEFAULT_RATIO } from '../logic/quiz-math.js';
 import { WORDS, PHRASES } from '../data/words.js';
@@ -40,6 +40,7 @@ export default function settings(root, ctx, args) {
   let tab = TABS.some(([id]) => id === args[0]) ? args[0] : 'tasks';
   const k = ctx.today();
   // 할 일 탭에서 보고 있는 날 (오늘부터 7일). 주소에 #/settings/tasks/2026-12-01 처럼 올 수도 있다
+  let planWd = weekday(k); // 요일별 할 일에서 보고 있는 요일 (0=일)
   let planDay = /^\d{4}-\d{2}-\d{2}$/.test(args[1] || '') && args[1] >= k ? args[1] : k;
 
   // ───────── 할 일 ─────────
@@ -63,7 +64,7 @@ export default function settings(root, ctx, args) {
         const off = isSkipped(s, planDay, t.id);
         return `<li class="set-row ${off ? 'skipped' : ''}">
           <span class="row-icon">${esc(t.icon)}</span>
-          <span class="row-main"><b>${esc(t.title)}</b><small>매일 루틴 (${daysText(t.days)})${timerText(t)}${off ? ' · 이날은 빼요' : ''}</small></span>
+          <span class="row-main"><b>${esc(t.title)}</b><small>반복 (${daysText(t.days)})${timerText(t)}${off ? ' · 이날은 빼요' : ''}</small></span>
           <button class="mini" data-act="skip" data-id="${t.id}">${off ? '다시 넣기' : '이날 빼기'}</button>
         </li>`;
       })
@@ -81,9 +82,38 @@ export default function settings(root, ctx, args) {
       .join('');
     const hasOnce = s.todayTasks.some((t) => t.date === planDay);
     const next = addDays(planDay, 1);
+    const WEEK = [1, 2, 3, 4, 5, 6, 0];
+    const wdStrip = WEEK.map(
+      (d) => `<button class="pday ${d === planWd ? 'on' : ''}" data-act="planWd" data-wd="${d}"><b>${dayName(d)}요일</b><small>${routinesOnWeekday(s, d).length}개</small></button>`,
+    ).join('');
+    const wdRows = routinesOnWeekday(s, planWd)
+      .map(
+        (t) => `<li class="set-row">
+          <span class="row-icon">${esc(t.icon)}</span>
+          <span class="row-main"><b>${esc(t.title)}</b><small>${daysText(t.days)}${timerText(t)}</small></span>
+          <button class="mini" data-act="edit" data-kind="routine" data-id="${t.id}">수정</button>
+          <button class="mini" data-act="wdRemove" data-id="${t.id}">${dayName(planWd)}요일에서 빼기</button>
+        </li>`,
+      )
+      .join('');
     return `
       <section class="set-sec">
-        <h2>날짜별 할 일 <small>날짜를 누르고, 그날 할 일을 넣거나 빼세요</small></h2>
+        <h2>요일별 할 일 <small>요일마다 목록을 정해 두면 매주 그 요일에 자동으로 나와요</small></h2>
+        <div class="pdays">${wdStrip}</div>
+        <h3 class="plan-title">매주 ${dayName(planWd)}요일 할 일 <b>${routinesOnWeekday(s, planWd).length}개</b></h3>
+        <ul class="set-list">${wdRows || '<li class="muted">없어요</li>'}</ul>
+        <p class="hint">${dayName(planWd)}요일에 추가 — 누르면 바로 들어가요 (매주 ${dayName(planWd)}요일)</p>
+        <div class="presets">${PRESETS.map((p, i) => `<button class="preset" data-act="wdPreset" data-i="${i}"><span>${p.icon}</span>${esc(p.title)}</button>`).join('')}</div>
+        <div class="btn-row">
+          <button class="btn primary" data-act="wdNew">＋ ${dayName(planWd)}요일 할 일 직접 쓰기</button>
+        </div>
+        <p class="hint">${dayName(planWd)}요일 목록을 다른 요일에도 똑같이 넣기</p>
+        <div class="btn-row">${WEEK.filter((d) => d !== planWd)
+          .map((d) => `<button class="mini" data-act="wdCopy" data-wd="${d}">→ ${dayName(d)}</button>`)
+          .join('')}<button class="mini" data-act="wdCopy" data-wd="weekdays">→ 평일 전체</button></div>
+      </section>
+      <section class="set-sec">
+        <h2>날짜별로 바꾸기 <small>특별한 날만: 그날만 빼거나, 그날만 할 일을 넣어요</small></h2>
         <div class="pdays">${strip}</div>
         <h3 class="plan-title">${dayLabel(planDay)} (${koreanDate(planDay)}) 이준이 화면에 나올 할 일 <b>${tasksFor(s, planDay).length}개</b></h3>
         <ul class="set-list">${routineRows}${onceRows}${routineRows || onceRows ? '' : '<li class="muted">없어요</li>'}</ul>
@@ -95,7 +125,7 @@ export default function settings(root, ctx, args) {
         </div>
       </section>
       <section class="set-sec">
-        <h2>매일 루틴 <small>요일에 맞춰 매일 자동으로 나와요 · 날짜가 바뀌면 체크가 새로 시작돼요</small></h2>
+        <h2>전체 반복 할 일 · 순서 <small>위에서 정한 요일별 할 일이 모두 여기 있어요 · 아이 화면에 이 순서로 나와요</small></h2>
         <ul class="set-list">${s.routines
           .map(
             (t, i) => `<li class="set-row">
@@ -108,16 +138,16 @@ export default function settings(root, ctx, args) {
         </li>`,
           )
           .join('') || '<li class="muted">없어요</li>'}</ul>
-        <button class="btn" data-act="newRoutine">＋ 매일 루틴 추가</button>
+        <button class="btn" data-act="newRoutine">＋ 반복 할 일 추가 (요일 고르기)</button>
       </section>`;
   }
 
-  async function editTask(kind, existing) {
-    const t = existing ? { ...existing } : { title: '', icon: '⭐', days: [0, 1, 2, 3, 4, 5, 6], timer: 0, reps: 1, date: planDay };
+  async function editTask(kind, existing, days = [0, 1, 2, 3, 4, 5, 6]) {
+    const t = existing ? { ...existing } : { title: '', icon: '⭐', days, timer: 0, reps: 1, date: planDay };
     const isNew = !existing;
     const res = await modal(
       `<h2>${isNew ? '할 일 추가' : '할 일 수정'}</h2>
-       ${isNew ? `<div class="seg"><label><input type="radio" name="kind" value="routine" ${kind === 'routine' ? 'checked' : ''}> 매일 루틴</label>
+       ${isNew ? `<div class="seg"><label><input type="radio" name="kind" value="routine" ${kind === 'routine' ? 'checked' : ''}> 매주 반복 (요일)</label>
          <label><input type="radio" name="kind" value="once" ${kind === 'once' ? 'checked' : ''}> 정한 날짜에만</label></div>` : ''}
        <label class="fld">이름<input name="title" maxlength="40" value="${esc(t.title)}" placeholder="예: 줄넘기 100번"></label>
        <div class="fld">아이콘 <span class="icon-now">${esc(t.icon)}</span>
@@ -275,8 +305,10 @@ export default function settings(root, ctx, args) {
         <label>제한 시간(초)<input type="number" data-g="seconds" min="20" max="600" step="10" value="${g.seconds}"></label>
         <label>문제 수<input type="number" data-g="questions" min="3" max="30" value="${g.questions}"></label>
         <label>통과 기준(맞힌 개수)<input type="number" data-g="pass" min="1" max="30" value="${g.pass}"></label>
+        <label>몬스터 게임 한 판 최대 문제<input type="number" data-g="maxHits" min="5" max="30" value="${g.maxHits}"></label>
       </div>
-      <p class="help">지금: ${g.seconds}초 안에 ${g.questions}문제 중 ${g.pass}개 이상.</p>
+      <p class="help">자동차 경주: ${g.seconds}초 안에 ${g.questions}문제 중 ${g.pass}개 이상.<br>
+      몬스터 게임: 무기 공격력·레벨에 따라 맞혀야 할 문제 수가 정해지고, 많아도 ${g.maxHits}문제까지만이에요(넘으면 «용기 보너스»로 공격력을 올려 줘요). 한 문제당 ${Math.round(g.seconds / g.pass)}초 · 틀려도 되는 개수 ${g.questions - g.pass}개.</p>
     </section>
     <section class="set-sec">
       <h2>산수 문제 비율 (%)</h2>
@@ -288,7 +320,7 @@ export default function settings(root, ctx, args) {
       <p class="help">합이 100이 아니어도 비율대로 나눠서 내요. (예: 1·1·0 → 반반)</p>
       <h2>«섞어서» 에서 영어 문제 비율</h2>
       <div class="num-grid"><label>영어 (%)<input type="number" data-g="englishShare" min="0" max="100" step="10" value="${g.englishShare}"></label></div>
-      <button class="btn" data-act="gameReset">기본값으로 (90초 · 10문제 · 8개 · 50/30/20)</button>
+      <button class="btn" data-act="gameReset">기본값으로 (90초 · 10문제 · 8개 · 최대 15 · 50/30/20)</button>
     </section>
     <section class="set-sec">
       <h2>코인 규칙</h2>
@@ -463,6 +495,39 @@ export default function settings(root, ctx, args) {
       tab = b.dataset.t;
       paint();
     },
+    planWd(b) {
+      planWd = +b.dataset.wd;
+      repaint();
+    },
+    wdPreset(b) {
+      const p = PRESETS[+b.dataset.i];
+      store.update((s) => {
+        // 같은 이름의 반복 할 일이 있으면 요일만 더한다
+        const same = s.routines.find((t) => t.title === p.title);
+        if (same) {
+          const d = !same.days || same.days.length === 0 ? [0, 1, 2, 3, 4, 5, 6] : same.days;
+          if (!d.includes(planWd)) same.days = [...d, planWd].sort();
+        } else s.routines.push({ id: newId('r'), title: p.title, icon: p.icon, days: [planWd], timer: 0, reps: 1 });
+      });
+      toast(`«${p.title}» 을(를) 매주 ${dayName(planWd)}요일에 넣었어요`);
+      repaint();
+    },
+    wdNew: () => editTask('routine', null, [planWd]),
+    async wdRemove(b) {
+      const t = store.get().routines.find((x) => x.id === b.dataset.id);
+      if (!t) return;
+      const last = t.days && t.days.length === 1;
+      if (last && !(await confirmBox(`«${esc(t.title)}» 은(는) ${dayName(planWd)}요일에만 있어요. 빼면 지워져요. 뺄까요?`, '빼기', true))) return;
+      store.update((s) => removeWeekday(s, t.id, planWd));
+      toast(`${dayName(planWd)}요일에서 뺐어요`);
+      repaint();
+    },
+    wdCopy(b) {
+      const to = b.dataset.wd === 'weekdays' ? [1, 2, 3, 4, 5].filter((d) => d !== planWd) : [+b.dataset.wd];
+      const n = store.update((s) => to.reduce((sum, d) => sum + copyWeekday(s, planWd, d), 0));
+      toast(n ? `${to.map((d) => dayName(d)).join('·')}요일에 넣었어요` : '이미 똑같아요');
+      repaint();
+    },
     planDay(b) {
       planDay = b.dataset.d;
       repaint();
@@ -539,7 +604,7 @@ export default function settings(root, ctx, args) {
       repaint();
     },
     gameReset() {
-      store.update((s) => Object.assign(s.game, { seconds: 90, questions: 10, pass: 8, mathRatio: { ...DEFAULT_RATIO }, englishShare: 50 }));
+      store.update((s) => Object.assign(s.game, { seconds: 90, questions: 10, pass: 8, maxHits: 15, mathRatio: { ...DEFAULT_RATIO }, englishShare: 50 }));
       toast('기본값으로 돌렸어요');
       repaint();
     },
@@ -632,7 +697,7 @@ export default function settings(root, ctx, args) {
         if (!Number.isFinite(n)) return;
         if (t.dataset.r) s.game.mathRatio[t.dataset.r] = Math.max(0, Math.min(100, n));
         else {
-          const lim = { seconds: [20, 600], questions: [3, 30], pass: [1, 30], englishShare: [0, 100] }[t.dataset.g];
+          const lim = { seconds: [20, 600], questions: [3, 30], pass: [1, 30], englishShare: [0, 100], maxHits: [5, 30] }[t.dataset.g];
           s.game[t.dataset.g] = Math.max(lim[0], Math.min(lim[1], n));
           if (s.game.pass > s.game.questions) s.game.pass = s.game.questions;
         }
