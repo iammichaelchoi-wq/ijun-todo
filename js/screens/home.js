@@ -1,7 +1,7 @@
 // 홈: 오늘 할 일 체크
 
 import * as store from '../store.js';
-import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS } from '../logic/day.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS, addDays } from '../logic/day.js';
 import { awardTodo, revokeTodo, todayStatus, wishProgress, wishesAvailable } from '../logic/stickers.js';
 import { esc, delegate, koreanDate, toast } from '../ui/dom.js';
 import { characterHTML, setMood } from '../ui/character.js';
@@ -21,10 +21,15 @@ const MAX_WRONG = 5;
 
 export default function home(root, ctx) {
   const k = ctx.today();
+  // 이전날·다음날 보기 (체크는 오늘만). 홈에 다시 오면 항상 오늘부터
+  let view = k;
+  const setView = (d) => (view = d);
   let undoTimer = null;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
   function bubbleText() {
+    if (view < k) return '이날은 이렇게 했어!';
+    if (view > k) return '이날 할 일 미리 보기야!';
     const { done, total } = progress(store.get(), k);
     if (total === 0) return '오늘은 할 일이 없어! 신나게 놀자!';
     if (done === total) return '오늘 할 일 끝! 최고야!';
@@ -34,11 +39,11 @@ export default function home(root, ctx) {
 
   function cardHTML(t, checks, now) {
     const at = checks[t.id];
-    const undo = at && canUndo(at, now);
+    const undo = view === k && at && canUndo(at, now);
     return `<div class="task ${at ? 'done' : ''}" data-act="task" data-id="${esc(t.id)}" role="button" tabindex="0">
       <span class="task-icon">${esc(t.icon || '⭐')}</span>
       <span class="task-title">${esc(t.title)}${t.kind === 'once' ? '<small>오늘만</small>' : ''}</span>
-      ${t.timer && !at ? `<button class="task-timer" data-act="timer" data-id="${esc(t.id)}">⏱ ${t.timer >= 60 ? t.timer / 60 + '분' : t.timer + '초'}${t.reps > 1 ? ` ×${t.reps}` : ''}</button>` : ''}
+      ${t.timer && !at && view === k ? `<button class="task-timer" data-act="timer" data-id="${esc(t.id)}">⏱ ${t.timer >= 60 ? t.timer / 60 + '분' : t.timer + '초'}${t.reps > 1 ? ` ×${t.reps}` : ''}</button>` : ''}
       ${undo ? `<button class="task-undo" data-act="undo" data-id="${esc(t.id)}">되돌리기 <b data-undo-at="${at}"></b></button>` : ''}
       <span class="task-check">${at ? '✔' : ''}</span>
     </div>`;
@@ -46,24 +51,25 @@ export default function home(root, ctx) {
 
   function paint() {
     const s = store.get();
-    const tasks = tasksFor(s, k);
-    const checks = checksFor(s, k);
+    const tasks = tasksFor(s, view);
+    const checks = checksFor(s, view);
     const now = Date.now();
-    const { done, total } = progress(s, k);
-    const st = todayStatus(s, k);
+    const { done, total } = progress(s, view);
+    const st = todayStatus(s, view);
+    const dayWord = view === k ? '오늘' : view === addDays(k, -1) ? '어제' : view === addDays(k, 1) ? '내일' : '';
     const wp = wishProgress(s, 'todo');
     const tickets = wishesAvailable(s);
     const pct = total ? Math.round((done / total) * 100) : 0;
 
     root.innerHTML = `<div class="home">
       <aside class="home-side">
-        <div class="home-date">${koreanDate(k)}</div>
+        <div class="home-date">${dayWord && view !== k ? `<small>${dayWord}</small> ` : ''}${koreanDate(view)}</div>
         <div class="buddy">
           <div class="bubble">${esc(bubbleText())}</div>
           ${characterHTML(total && done === total ? 'happy' : 'cheer', 'buddy-char')}
         </div>
         <div class="today-stickers" aria-label="오늘 받은 스티커">
-          <div class="ts-label">오늘 스티커</div>
+          <div class="ts-label">${dayWord || '그날'} 스티커</div>
           <div class="ts-slots">
             <span class="ts ${st.todo ? 'on' : ''}" title="할 일 다 하기">${st.todo ? '⭐' : '☆'}<small>할 일</small></span>
             <span class="ts ${st.bonus ? 'on' : ''}" title="보너스 게임">${st.bonus ? '🏅' : '☆'}<small>게임</small></span>
@@ -84,12 +90,15 @@ export default function home(root, ctx) {
             <div class="progress-text"><b>${done}</b> / ${total} 했어요</div>
             <div class="progress"><i style="width:${pct}%"></i></div>
           </div>
+          <button class="day-btn" data-act="day" data-d="-1" aria-label="이전날">◀ 이전날</button>
+          <button class="day-btn" data-act="day" data-d="1" aria-label="다음날">다음날 ▶</button>
           <button class="edit-tasks" data-act="editTasks" aria-label="할 일 바꾸기 (부모님)">✏️ 할 일 바꾸기</button>
           <button class="icon-btn ${s.music ? '' : 'off'}" data-act="music" aria-label="배경음악 켜기/끄기">🎵</button>
           <button class="icon-btn" data-act="sound" aria-label="효과음 켜기/끄기">${s.sound ? '🔊' : '🔇'}</button>
           <button class="icon-btn lock" data-hold="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
         </header>
-        <div class="tasks ${tasks.length > 6 ? 'many' : ''}">
+        ${view !== k ? `<div class="day-note">${view < k ? `${dayWord || '지난날'} 기록이에요. 체크는 오늘만 할 수 있어요.` : `${dayWord || '다음'} 할 일 미리 보기예요. 체크는 그날 할 수 있어요.`} <button class="mini" data-act="day" data-d="0">오늘로 돌아가기</button></div>` : ''}
+        <div class="tasks ${tasks.length > 6 ? 'many' : ''} ${view !== k ? 'preview' : ''}">
           ${tasks.length ? tasks.map((t) => cardHTML(t, checks, now)).join('') : '<div class="empty">오늘은 할 일이 없어요 🎉<br><small>엄마 아빠가 «✏️ 할 일 바꾸기»에서 넣어 줄 거예요</small></div>'}
         </div>
       </main>
@@ -226,6 +235,10 @@ export default function home(root, ctx) {
   const off = delegate(root, {
     task(t, e) {
       if (e.target.closest('button')) return;
+      if (view !== k) {
+        toast(view < k ? '지난날은 바꿀 수 없어요' : '그날이 되면 체크할 수 있어요');
+        return;
+      }
       const id = t.dataset.id;
       const s = store.get();
       if (checksFor(s, k)[id]) {
@@ -256,6 +269,14 @@ export default function home(root, ctx) {
       paint();
     },
     lock() {},
+    day(b) {
+      sound.play('tap');
+      const d = Number(b.dataset.d);
+      const next = d === 0 ? k : addDays(view, d);
+      if (next < addDays(k, -60)) return toast('더 옛날 기록은 없어요');
+      setView(next);
+      paint();
+    },
     editTasks() {
       sound.play('tap');
       openSettings('settings/tasks');
