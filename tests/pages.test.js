@@ -68,3 +68,18 @@ test('쪽수 없는 할 일은 null, 오래된 기록은 정리', () => {
   assert.deepEqual(s.pageLog, {});
   assert.deepEqual(s.pageSet, {});
 });
+
+test('백업에서 온 이상한 쪽 값은 숫자로 고친다 (화면에 HTML 이 새지 않게)', async () => {
+  const { migrate } = await import('../js/store.js');
+  const bad = '<img src=x onerror=alert(1)>';
+  const s = migrate({
+    routines: [{ id: 'b', title: 'x', days: [], pages: { per: bad, next: bad } }],
+    pageLog: { [MON]: { b: { from: bad, to: 5, prev: bad } } },
+    pageSet: { [TUE]: { b: { from: 3, to: bad } }, '<x>': { b: { from: 1, to: 1 } } },
+  });
+  assert.deepEqual(s.routines[0].pages, { per: 1, next: 1 });
+  assert.deepEqual(s.pageLog[MON].b, { from: 1, to: 5, prev: 1 });
+  assert.deepEqual(s.pageSet[TUE].b, { from: 3, to: 3 });
+  assert.equal(s.pageSet['<x>'], undefined);
+  assert.equal(pageLabel({ from: bad, to: bad }), 'P1');
+});

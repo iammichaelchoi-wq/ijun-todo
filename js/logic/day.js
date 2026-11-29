@@ -131,26 +131,64 @@ export function pruneOld(state, today, keepDays = 60) {
 // 안 한 날은 next 가 그대로라 다음 날 같은 쪽이 다시 나온다.
 // 부모가 특정 날짜 쪽을 바꾸면 pageSet 에 저장 (그 뒤 날짜는 거기서 이어서 예상).
 
+/** 쪽 번호는 항상 1 이상의 정수 (백업 파일에서 이상한 값이 와도 화면에 글자로 새지 않게) */
+export const pageInt = (v, d = 1) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, 99999) : d;
+};
+const rangeOf = (r) => {
+  const from = pageInt(r.from);
+  return { from, to: Math.max(from, pageInt(r.to, from)) };
+};
+
+/** 루틴의 pages 를 {per, next} 정수로 고친다 (없거나 이상하면 지운다) */
+export function normalizePages(state) {
+  for (const t of state.routines || []) {
+    if (!t.pages) continue;
+    if (typeof t.pages !== 'object') delete t.pages;
+    else t.pages = { per: Math.min(50, pageInt(t.pages.per)), next: pageInt(t.pages.next) };
+  }
+  for (const box of ['pageLog', 'pageSet']) {
+    const src = state[box] && typeof state[box] === 'object' ? state[box] : {};
+    const out = {};
+    for (const [day, ids] of Object.entries(src)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !ids || typeof ids !== 'object') continue;
+      out[day] = {};
+      for (const [id, r] of Object.entries(ids)) {
+        if (!r || typeof r !== 'object') continue;
+        out[day][id] = box === 'pageLog' ? { ...rangeOf(r), prev: pageInt(r.prev) } : rangeOf(r);
+      }
+    }
+    state[box] = out;
+  }
+  return state;
+}
+
 const appearsOn = (state, t, key) => routinesOn(state, key).some((r) => r.id === t.id) && !isSkipped(state, key, t.id);
 
 /** 그날 할 쪽 {from, to, done?, set?}. 쪽수 할 일이 아니거나 지난날 안 했으면 null */
 export function pagesFor(state, t, key, today) {
   if (!t?.pages) return null;
   const log = state.pageLog?.[key]?.[t.id];
-  if (log) return { from: log.from, to: log.to, done: true };
+  if (log) return { ...rangeOf(log), done: true };
   if (key < today) return null;
-  const per = Math.max(1, t.pages.per || 1);
-  let cursor = t.pages.next || 1;
+  const per = pageInt(t.pages.per);
+  let cursor = pageInt(t.pages.next);
   for (let d = today; d < key; d = addDays(d, 1)) {
     if (!appearsOn(state, t, d) || state.pageLog?.[d]?.[t.id]) continue;
-    const r = state.pageSet?.[d]?.[t.id] || { from: cursor, to: cursor + per - 1 };
+    const set = state.pageSet?.[d]?.[t.id];
+    const r = set ? rangeOf(set) : { from: cursor, to: cursor + per - 1 };
     cursor = r.to + 1;
   }
   const set = state.pageSet?.[key]?.[t.id];
-  return set ? { from: set.from, to: set.to, set: true } : { from: cursor, to: cursor + per - 1 };
+  return set ? { ...rangeOf(set), set: true } : { from: cursor, to: cursor + per - 1 };
 }
 
-export const pageLabel = (r) => (!r ? '' : r.from === r.to ? `P${r.from}` : `P${r.from}~P${r.to}`);
+export const pageLabel = (r) => {
+  if (!r) return '';
+  const { from, to } = rangeOf(r);
+  return from === to ? `P${from}` : `P${from}~P${to}`;
+};
 
 /** 부모: 그날 쪽을 정한다 (null 이면 예상대로) */
 export function setPages(state, key, id, range) {

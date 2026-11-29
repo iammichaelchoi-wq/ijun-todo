@@ -2,7 +2,7 @@
 
 import * as store from '../store.js';
 import { newId } from '../store.js';
-import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday, routinesOnWeekday, removeWeekday, copyWeekday, pagesFor, pageLabel, setPages } from '../logic/day.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday, routinesOnWeekday, removeWeekday, copyWeekday, pagesFor, pageLabel, setPages, pageInt } from '../logic/day.js';
 import { wishProgress, adjustManual, awardTodo, PER_WISH, BOARDS, boardOf, grantWish } from '../logic/stickers.js';
 import { DEFAULT_RATIO } from '../logic/quiz-math.js';
 import { WORDS, PHRASES } from '../data/words.js';
@@ -45,7 +45,7 @@ export default function settings(root, ctx, args) {
 
   // ───────── 할 일 ─────────
   const daysText = (d) => (!d || d.length === 7 || d.length === 0 ? '매일' : d.slice().sort().map(dayName).join('·'));
-  const bookText = (t) => (t.pages ? ` · 📖 하루 ${t.pages.per}쪽 · 다음 P${t.pages.next}` : '');
+  const bookText = (t) => (t.pages ? ` · 📖 하루 ${pageInt(t.pages.per)}쪽 · 다음 P${pageInt(t.pages.next)}` : '');
   const timerText = (t) => (t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : '');
   const dayLabel = (d) => (d === k ? '오늘' : d === addDays(k, 1) ? '내일' : `${+d.slice(5, 7)}/${+d.slice(8)}`);
 
@@ -66,7 +66,7 @@ export default function settings(root, ctx, args) {
         const pg = off ? null : pagesFor(s, t, planDay, k);
         return `<li class="set-row ${off ? 'skipped' : ''}">
           <span class="row-icon">${esc(t.icon)}</span>
-          <span class="row-main"><b>${esc(t.title)}${pg ? ` <span class="row-pages">${pageLabel(pg)}</span>` : ''}</b><small>반복 (${daysText(t.days)})${timerText(t)}${pg ? (pg.done ? ' · 📖 이 쪽 다 했어요' : pg.set ? ' · 📖 이날 쪽을 바꿨어요' : ` · 📖 예상 (하루 ${t.pages.per}쪽)`) : ''}${off ? ' · 이날은 빼요' : ''}</small></span>
+          <span class="row-main"><b>${esc(t.title)}${pg ? ` <span class="row-pages">${pageLabel(pg)}</span>` : ''}</b><small>반복 (${daysText(t.days)})${timerText(t)}${pg ? (pg.done ? ' · 📖 이 쪽 다 했어요' : pg.set ? ' · 📖 이날 쪽을 바꿨어요' : ` · 📖 예상 (하루 ${pageInt(t.pages.per)}쪽)`) : ''}${off ? ' · 이날은 빼요' : ''}</small></span>
           ${pg && !pg.done ? `<button class="mini strong" data-act="pages" data-id="${t.id}">쪽 바꾸기</button>` : ''}
           <button class="mini" data-act="skip" data-id="${t.id}">${off ? '다시 넣기' : '이날 빼기'}</button>
         </li>`;
@@ -167,8 +167,8 @@ export default function settings(root, ctx, args) {
        <div class="fld only-routine book-fld">
          <label class="chk"><input type="checkbox" name="pagesOn" ${t.pages ? 'checked' : ''}> 📖 쪽수 표시 <small>문제집처럼 매일 이어서 풀 때 (예: P30~P33)</small></label>
          <div class="row2 book-nums">
-           <label>하루 몇 쪽 <input name="per" type="number" inputmode="numeric" min="1" max="50" value="${t.pages?.per || 2}"></label>
-           <label>다음에 풀 쪽 <input name="next" type="number" inputmode="numeric" min="1" max="9999" value="${t.pages?.next || 1}"></label>
+           <label>하루 몇 쪽 <input name="per" type="number" inputmode="numeric" min="1" max="50" value="${pageInt(t.pages?.per, 2)}"></label>
+           <label>다음에 풀 쪽 <input name="next" type="number" inputmode="numeric" min="1" max="9999" value="${pageInt(t.pages?.next)}"></label>
          </div>
          <p class="hint">체크하면 다음 날은 자동으로 이어서 나와요. 안 한 날은 다음 날 같은 쪽이 다시 나와요.</p>
        </div>`,
@@ -569,10 +569,10 @@ export default function settings(root, ctx, args) {
         `<h2>📖 ${esc(t.title)}</h2>
          <p>${dayLabel(planDay)} (${koreanDate(planDay)}) 풀 쪽 — 숫자만 적으면 돼요</p>
          <div class="fld row2 book-nums">
-           <label>P <input name="from" type="number" inputmode="numeric" min="1" value="${pg.from}"></label>
-           <label>~ P <input name="to" type="number" inputmode="numeric" min="1" value="${pg.to}"></label>
+           <label>P <input name="from" type="number" inputmode="numeric" min="1" value="${pageInt(pg.from)}"></label>
+           <label>~ P <input name="to" type="number" inputmode="numeric" min="1" value="${pageInt(pg.to)}"></label>
          </div>
-         <p class="hint">그다음 날부터는 여기서 이어서 하루 ${t.pages.per}쪽씩 예상해요.</p>`,
+         <p class="hint">그다음 날부터는 여기서 이어서 하루 ${pageInt(t.pages.per)}쪽씩 예상해요.</p>`,
         {
           buttons: [
             { label: '취소', value: null },

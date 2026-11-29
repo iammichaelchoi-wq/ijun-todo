@@ -3,6 +3,7 @@
 import { DEFAULT_RATIO } from './logic/quiz-math.js';
 import { DEFAULT_SHOP } from './logic/shop.js';
 import { normalizeWishes } from './logic/stickers.js';
+import { normalizePages } from './logic/day.js';
 
 const KEY = 'ijun-todo-v1';
 export const DATA_VERSION = 1;
@@ -69,7 +70,7 @@ export function defaultState() {
 /** 옛 데이터나 빠진 항목을 기본값으로 채운다 */
 export function migrate(s) {
   const d = defaultState();
-  return normalizeWishes({
+  return normalizePages(normalizeWishes({
     ...d,
     ...s,
     version: DATA_VERSION,
@@ -79,7 +80,7 @@ export function migrate(s) {
     equip: { ...d.equip, ...(s.equip || {}) },
     adv: { ...d.adv, ...(s.adv || {}) },
     wishes: (s.wishes || []).map((w) => ({ ...w })),
-  });
+  }));
 }
 
 let state = null;
