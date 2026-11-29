@@ -47,6 +47,8 @@ export function defaultState() {
     requireApproval: true, // 할 일을 다 하면 엄마 검사(비밀번호)를 통과해야 ⭐ 를 준다
     approvalStart: null, // 엄마 검사를 시작한 날
     bioId: null, // 엄마 지문 검사 (WebAuthn 자격 id, 이 기기에서만)
+    childName: '최이준', // 홈 화면 명찰
+    nameTag: 'school', // 명찰 모양 (ui/nametag.js)
     bedtime: '21:00', // 홈 화면 «잠자기까지 남은 시간»
     bedtimeOn: true,
     coins: 0,

@@ -10,6 +10,7 @@ import { runTimer } from '../ui/timer.js';
 import { openTimer } from '../ui/countdown.js';
 import { recordDiary, playClip } from '../ui/voice.js';
 import { clockText, bedtimeText } from '../logic/clock.js';
+import { NAMETAGS, nameTagInner } from '../ui/nametag.js';
 import { celebrate } from '../ui/celebrate.js';
 import { starAward } from '../ui/star-award.js';
 import { bioVerify } from '../ui/bio.js';
@@ -167,6 +168,7 @@ export default function home(root, ctx) {
 
     root.innerHTML = `<div class="home">
       <aside class="home-side">
+        <button class="nametag nt-${esc(s.nameTag || 'school')}" data-act="nametag" aria-label="명찰 바꾸기">${nameTagInner(s.nameTag, s.childName || '최이준')}</button>
         <div class="clock-box">
           <div class="clock-row"><b class="clock" data-clock>${clockText(new Date())}</b><button class="kt-btn" data-act="timerOpen" aria-label="타이머">⏱ 타이머</button></div>
           ${s.bedtimeOn !== false ? `<div class="bedtime" data-bed>${bedtimeText(new Date(), s.bedtime || '21:00')}</div>` : ''}
@@ -534,6 +536,30 @@ export default function home(root, ctx) {
     async play(b) {
       sound.play('tap');
       if (!(await playClip(view, b.dataset.id))) toast('녹음이 없어요');
+    },
+    async nametag() {
+      sound.play('tap');
+      const s = store.get();
+      const name = s.childName || '최이준';
+      const v = await modal(
+        `<h2>🏷 명찰 고르기</h2>
+        <div class="nt-pick">${NAMETAGS.map((t) => `<button type="button" class="nt-opt ${t.id === (s.nameTag || 'school') ? 'on' : ''}" data-nt="${t.id}"><span class="nametag nt-${t.id}">${nameTagInner(t.id, name)}</span><small>${esc(t.name)}</small></button>`).join('')}</div>`,
+        {
+          cls: 'nt-modal',
+          buttons: [{ label: '닫기', value: null }],
+          onMount(m, close) {
+            m.querySelector('.nt-pick').addEventListener('click', (e) => {
+              const b = e.target.closest('[data-nt]');
+              if (b) close(b.dataset.nt);
+            });
+          },
+        },
+      );
+      if (!v || v === s.nameTag) return;
+      store.update((st) => (st.nameTag = v));
+      sound.play('sticker');
+      paint();
+      root.querySelector('.nametag')?.classList.add('nt-new');
     },
     timerOpen() {
       sound.play('tap');

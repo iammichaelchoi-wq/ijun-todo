@@ -538,9 +538,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* ══════════ 세로 화면 / 작은 화면 ══════════ */
 @media (orientation: portrait), (max-width: 980px) {
   .home { grid-template-columns: 1fr; }
-  .home-side { display: grid; grid-template-columns: 170px 1fr; grid-template-areas: 'clock clock' 'date date' 'buddy stick' 'nav nav'; gap: 12px; }
+  .home-side { display: grid; grid-template-columns: 170px 1fr; grid-template-areas: 'tag tag' 'clock clock' 'date date' 'buddy stick' 'nav nav'; gap: 12px; }
   .home-date { grid-area: date; }
   .clock-box { grid-area: clock; }
+  .home-side > .nametag { grid-area: tag; }
   .buddy { grid-area: buddy; }
   .buddy .bubble { font-size: 0.95rem; padding: 10px 12px; }
   .buddy-char { width: 140px; height: 140px; }
@@ -1015,3 +1016,44 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
   .task-timer, .task-undo { min-height: 38px; margin-top: 4px; padding: 0 12px; font-size: .92rem; }
   .inspect-bar { padding-top: 6px; padding-bottom: 6px; }
 }
+
+/* ══════════ 🏷 명찰 (v25) — 10가지 모양 ══════════ */
+.nametag { align-self: center; position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 150px; min-height: 46px; padding: 6px 22px; border: 0; font: inherit; font-weight: 900; font-size: 1.35rem; letter-spacing: 3px; cursor: pointer; color: #1d2939; background: #fff; transition: transform .1s; }
+.nametag:active { transform: scale(.96); }
+.nametag .nt-name { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.nametag .nt-emoji { font-style: normal; letter-spacing: 0; font-size: .95em; }
+.nametag.nt-new { animation: pop .5s; }
+/* 1 학교 명찰: 흰 바탕 + 파란 머리띠 */
+.nt-school { padding: 0 0 6px; border: 2px solid #2f6db5; border-radius: 10px; overflow: hidden; box-shadow: 0 3px 0 #c9d6e8; }
+.nt-school .nt-head { display: block; align-self: stretch; background: #2f6db5; color: #fff; font-style: normal; font-size: .62rem; letter-spacing: 2px; padding: 2px 0; margin-bottom: 4px; text-align: center; }
+.nt-school .nt-name { padding: 0 20px; }
+/* 2 노랑 알약 */
+.nt-pill { background: #ffd84d; color: #6b4300; border-radius: 999px; box-shadow: 0 4px 0 #e0a800; }
+/* 3 하늘 리본 (양 끝이 파인 띠) */
+.nt-ribbon { background: #7cc4f5; color: #0b3a5e; padding: 6px 34px; clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%); border-radius: 0; }
+/* 4 초록 방패 (육각형) */
+.nt-hex { background: #3fa45b; color: #fff; padding: 8px 34px; clip-path: polygon(10% 0, 90% 0, 100% 50%, 90% 100%, 10% 100%, 0 50%); text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+/* 5 분홍 구름 */
+.nt-cloud { background: #ffd6e7; color: #a3245c; border-radius: 30px 30px 30px 30px / 24px 24px 24px 24px; border: 3px dashed #ff8fbd; }
+/* 6 용사 금메달 */
+.nt-gold { background: linear-gradient(180deg, #ffe680, #f5b800); color: #5c3b00; border: 4px double #b07d00; border-radius: 14px; box-shadow: 0 4px 0 #b07d00; }
+/* 7 밤하늘 */
+.nt-night { background: radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 80% 70%, #fff 0 1px, transparent 2px), radial-gradient(circle at 60% 20%, #fff 0 1px, transparent 2px), linear-gradient(135deg, #1c2a5a, #3b2667); color: #fff6c2; border-radius: 14px; box-shadow: 0 4px 0 #11183a; }
+/* 8 수박 */
+.nt-melon { background: #ff5a5f; color: #fff; border-radius: 999px; border: 5px solid #3c9d4a; box-shadow: inset 0 0 0 3px #d7f5c9; text-shadow: 0 2px 0 rgba(0,0,0,.18); }
+/* 9 주황 티켓 (모서리가 파인 표) */
+.nt-ticket { background: #ff9a3c; color: #fff; padding: 6px 30px; border-radius: 6px;
+  -webkit-mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; }
+/* 10 모험 이름표 (끈 구멍이 있는 꼬리표) */
+.nt-tag { background: #c8a46b; color: #3d2a10; padding: 6px 22px 6px 40px; clip-path: polygon(16% 0, 100% 0, 100% 100%, 16% 100%, 0 50%); border-radius: 0 10px 10px 0; }
+.nt-tag::before { content: ''; position: absolute; left: 13%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
+
+/* 고르는 창 */
+.nt-modal { width: min(720px, 96vw); }
+.nt-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 8px; }
+.nt-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 8px; border: 2px solid transparent; border-radius: 16px; background: #f7f8fa; font: inherit; cursor: pointer; }
+.nt-opt.on { border-color: #344054; background: #fff; }
+.nt-opt small { font-weight: 800; color: #475467; }
+.nt-opt .nametag { pointer-events: none; font-size: 1.15rem; min-width: 0; }
+@media (orientation: landscape) and (min-width: 981px) { .home-side > .nametag { min-height: 42px; font-size: 1.2rem; } }
