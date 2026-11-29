@@ -1,7 +1,7 @@
 // 홈: 오늘 할 일 체크
 
 import * as store from '../store.js';
-import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS, addDays } from '../logic/day.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS, addDays, pagesFor, pageLabel } from '../logic/day.js';
 import { awardTodo, revokeTodo, todayStatus, wishProgress, wishesAvailable } from '../logic/stickers.js';
 import { esc, delegate, koreanDate, toast } from '../ui/dom.js';
 import { characterHTML, setMood } from '../ui/character.js';
@@ -40,9 +40,10 @@ export default function home(root, ctx) {
   function cardHTML(t, checks, now) {
     const at = checks[t.id];
     const undo = view === k && at && canUndo(at, now);
+    const pg = pagesFor(store.get(), t, view, k);
     return `<div class="task ${at ? 'done' : ''}" data-act="task" data-id="${esc(t.id)}" role="button" tabindex="0">
       <span class="task-icon">${esc(t.icon || '⭐')}</span>
-      <span class="task-title">${esc(t.title)}${t.kind === 'once' ? '<small>오늘만</small>' : ''}</span>
+      <span class="task-title">${esc(t.title)}${pg ? `<em class="task-pages">📖 ${pageLabel(pg)}</em>` : ''}${t.kind === 'once' ? '<small>오늘만</small>' : ''}</span>
       ${t.timer && !at && view === k ? `<button class="task-timer" data-act="timer" data-id="${esc(t.id)}">⏱ ${t.timer >= 60 ? t.timer / 60 + '분' : t.timer + '초'}${t.reps > 1 ? ` ×${t.reps}` : ''}</button>` : ''}
       ${undo ? `<button class="task-undo" data-act="undo" data-id="${esc(t.id)}">되돌리기 <b data-undo-at="${at}"></b></button>` : ''}
       <span class="task-check">${at ? '✔' : ''}</span>

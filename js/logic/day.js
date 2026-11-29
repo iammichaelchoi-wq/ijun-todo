@@ -92,6 +92,7 @@ export function check(state, key, id, now) {
   if (!state.checks[key]) state.checks[key] = {};
   if (state.checks[key][id]) return false;
   state.checks[key][id] = now;
+  logPages(state, key, id);
   return true;
 }
 
@@ -105,6 +106,7 @@ export function uncheck(state, key, id, now, { parent = false } = {}) {
   if (!at) return false;
   if (!parent && !canUndo(at, now)) return false;
   delete state.checks[key][id];
+  unlogPages(state, key, id);
   return true;
 }
 
@@ -118,6 +120,67 @@ export function pruneOld(state, today, keepDays = 60) {
     if (k < limit) delete state.skips[k];
   }
   state.todayTasks = state.todayTasks.filter((t) => t.date >= limit);
+  for (const box of [state.pageLog, state.pageSet]) {
+    for (const k of Object.keys(box || {})) if (k < limit) delete box[k];
+  }
+}
+
+// ───── 쪽수 할 일 (예: 팡세 문제집 P30~P33) ─────
+// 루틴에 pages: { per: 하루 몇 쪽, next: 다음에 시작할 쪽 } 을 둔다.
+// 체크하면 그날 쪽을 pageLog 에 남기고 next 를 넘긴다 → 다음 날은 자동으로 이어서.
+// 안 한 날은 next 가 그대로라 다음 날 같은 쪽이 다시 나온다.
+// 부모가 특정 날짜 쪽을 바꾸면 pageSet 에 저장 (그 뒤 날짜는 거기서 이어서 예상).
+
+const appearsOn = (state, t, key) => routinesOn(state, key).some((r) => r.id === t.id) && !isSkipped(state, key, t.id);
+
+/** 그날 할 쪽 {from, to, done?, set?}. 쪽수 할 일이 아니거나 지난날 안 했으면 null */
+export function pagesFor(state, t, key, today) {
+  if (!t?.pages) return null;
+  const log = state.pageLog?.[key]?.[t.id];
+  if (log) return { from: log.from, to: log.to, done: true };
+  if (key < today) return null;
+  const per = Math.max(1, t.pages.per || 1);
+  let cursor = t.pages.next || 1;
+  for (let d = today; d < key; d = addDays(d, 1)) {
+    if (!appearsOn(state, t, d) || state.pageLog?.[d]?.[t.id]) continue;
+    const r = state.pageSet?.[d]?.[t.id] || { from: cursor, to: cursor + per - 1 };
+    cursor = r.to + 1;
+  }
+  const set = state.pageSet?.[key]?.[t.id];
+  return set ? { from: set.from, to: set.to, set: true } : { from: cursor, to: cursor + per - 1 };
+}
+
+export const pageLabel = (r) => (!r ? '' : r.from === r.to ? `P${r.from}` : `P${r.from}~P${r.to}`);
+
+/** 부모: 그날 쪽을 정한다 (null 이면 예상대로) */
+export function setPages(state, key, id, range) {
+  state.pageSet = state.pageSet || {};
+  if (!range) {
+    if (state.pageSet[key]) delete state.pageSet[key][id];
+    if (state.pageSet[key] && !Object.keys(state.pageSet[key]).length) delete state.pageSet[key];
+    return;
+  }
+  const from = Math.max(1, Math.round(range.from));
+  const to = Math.max(from, Math.round(range.to));
+  (state.pageSet[key] = state.pageSet[key] || {})[id] = { from, to };
+}
+
+function logPages(state, key, id) {
+  const t = state.routines.find((x) => x.id === id);
+  if (!t?.pages || state.pageLog?.[key]?.[id]) return;
+  const r = pagesFor(state, t, key, key);
+  state.pageLog = state.pageLog || {};
+  (state.pageLog[key] = state.pageLog[key] || {})[id] = { from: r.from, to: r.to, prev: t.pages.next };
+  t.pages.next = r.to + 1;
+}
+
+function unlogPages(state, key, id) {
+  const log = state.pageLog?.[key]?.[id];
+  if (!log) return;
+  const t = state.routines.find((x) => x.id === id);
+  if (t?.pages && t.pages.next === log.to + 1) t.pages.next = log.prev;
+  delete state.pageLog[key][id];
+  if (!Object.keys(state.pageLog[key]).length) delete state.pageLog[key];
 }
 
 // ───── 요일별 할 일 (루틴의 days 로 저장) ─────

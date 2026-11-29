@@ -806,3 +806,12 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
   .home-head { flex-wrap: wrap; gap: 8px; }
   .home-head .progress-wrap { flex-basis: 100%; }
 }
+
+/* 쪽수 할 일 (문제집 P30~P33) */
+.task-pages { display: block; font-style: normal; font-size: 1.05em; font-weight: 900; color: #344054; margin-top: 2px; letter-spacing: .5px; }
+.task.done .task-pages { color: #98a2b3; }
+.row-pages { font-weight: 800; color: #344054; margin-left: 4px; }
+.book-fld { border-top: 1px solid #d0d5dd; padding-top: 10px; }
+.book-fld .chk { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.book-fld .chk small { color: #98a2b3; font-weight: 400; }
+.book-nums input[type=number] { width: 7em; font-size: 1.2rem; text-align: center; }

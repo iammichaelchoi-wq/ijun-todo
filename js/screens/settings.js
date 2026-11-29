@@ -2,7 +2,7 @@
 
 import * as store from '../store.js';
 import { newId } from '../store.js';
-import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday, routinesOnWeekday, removeWeekday, copyWeekday } from '../logic/day.js';
+import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday, routinesOnWeekday, removeWeekday, copyWeekday, pagesFor, pageLabel, setPages } from '../logic/day.js';
 import { wishProgress, adjustManual, awardTodo, PER_WISH, BOARDS, boardOf, grantWish } from '../logic/stickers.js';
 import { DEFAULT_RATIO } from '../logic/quiz-math.js';
 import { WORDS, PHRASES } from '../data/words.js';
@@ -45,6 +45,7 @@ export default function settings(root, ctx, args) {
 
   // ───────── 할 일 ─────────
   const daysText = (d) => (!d || d.length === 7 || d.length === 0 ? '매일' : d.slice().sort().map(dayName).join('·'));
+  const bookText = (t) => (t.pages ? ` · 📖 하루 ${t.pages.per}쪽 · 다음 P${t.pages.next}` : '');
   const timerText = (t) => (t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : '');
   const dayLabel = (d) => (d === k ? '오늘' : d === addDays(k, 1) ? '내일' : `${+d.slice(5, 7)}/${+d.slice(8)}`);
 
@@ -62,9 +63,11 @@ export default function settings(root, ctx, args) {
     const routineRows = routinesOn(s, planDay)
       .map((t) => {
         const off = isSkipped(s, planDay, t.id);
+        const pg = off ? null : pagesFor(s, t, planDay, k);
         return `<li class="set-row ${off ? 'skipped' : ''}">
           <span class="row-icon">${esc(t.icon)}</span>
-          <span class="row-main"><b>${esc(t.title)}</b><small>반복 (${daysText(t.days)})${timerText(t)}${off ? ' · 이날은 빼요' : ''}</small></span>
+          <span class="row-main"><b>${esc(t.title)}${pg ? ` <span class="row-pages">${pageLabel(pg)}</span>` : ''}</b><small>반복 (${daysText(t.days)})${timerText(t)}${pg ? (pg.done ? ' · 📖 이 쪽 다 했어요' : pg.set ? ' · 📖 이날 쪽을 바꿨어요' : ` · 📖 예상 (하루 ${t.pages.per}쪽)`) : ''}${off ? ' · 이날은 빼요' : ''}</small></span>
+          ${pg && !pg.done ? `<button class="mini strong" data-act="pages" data-id="${t.id}">쪽 바꾸기</button>` : ''}
           <button class="mini" data-act="skip" data-id="${t.id}">${off ? '다시 넣기' : '이날 빼기'}</button>
         </li>`;
       })
@@ -90,7 +93,7 @@ export default function settings(root, ctx, args) {
       .map(
         (t) => `<li class="set-row">
           <span class="row-icon">${esc(t.icon)}</span>
-          <span class="row-main"><b>${esc(t.title)}</b><small>${daysText(t.days)}${timerText(t)}</small></span>
+          <span class="row-main"><b>${esc(t.title)}</b><small>${daysText(t.days)}${timerText(t)}${bookText(t)}</small></span>
           <button class="mini" data-act="edit" data-kind="routine" data-id="${t.id}">수정</button>
           <button class="mini" data-act="wdRemove" data-id="${t.id}">${dayName(planWd)}요일에서 빼기</button>
         </li>`,
@@ -130,7 +133,7 @@ export default function settings(root, ctx, args) {
           .map(
             (t, i) => `<li class="set-row">
           <span class="row-icon">${esc(t.icon)}</span>
-          <span class="row-main"><b>${esc(t.title)}</b><small>${daysText(t.days)}${timerText(t)}</small></span>
+          <span class="row-main"><b>${esc(t.title)}</b><small>${daysText(t.days)}${timerText(t)}${bookText(t)}</small></span>
           <button class="mini" data-act="move" data-id="${t.id}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button>
           <button class="mini" data-act="move" data-id="${t.id}" data-d="1" ${i === s.routines.length - 1 ? 'disabled' : ''} aria-label="아래로">▼</button>
           <button class="mini" data-act="edit" data-kind="routine" data-id="${t.id}">수정</button>
@@ -160,6 +163,14 @@ export default function settings(root, ctx, args) {
          <label>타이머 <select name="timer">${TIMER_OPTS.map((v) => `<option value="${v}" ${v === (t.timer || 0) ? 'selected' : ''}>${timerLabel(v)}</option>`).join('')}</select></label>
          <label>횟수 <select name="reps">${[1, 2, 3].map((v) => `<option value="${v}" ${v === (t.reps || 1) ? 'selected' : ''}>${v}번</option>`).join('')}</select></label>
          <label>이름(쉼표로) <input name="repNames" value="${esc(t.repNames || '')}" placeholder="예: 왼발,오른발"></label>
+       </div>
+       <div class="fld only-routine book-fld">
+         <label class="chk"><input type="checkbox" name="pagesOn" ${t.pages ? 'checked' : ''}> 📖 쪽수 표시 <small>문제집처럼 매일 이어서 풀 때 (예: P30~P33)</small></label>
+         <div class="row2 book-nums">
+           <label>하루 몇 쪽 <input name="per" type="number" inputmode="numeric" min="1" max="50" value="${t.pages?.per || 2}"></label>
+           <label>다음에 풀 쪽 <input name="next" type="number" inputmode="numeric" min="1" max="9999" value="${t.pages?.next || 1}"></label>
+         </div>
+         <p class="hint">체크하면 다음 날은 자동으로 이어서 나와요. 안 한 날은 다음 날 같은 쪽이 다시 나와요.</p>
        </div>`,
       {
         cls: 'wide',
@@ -190,6 +201,7 @@ export default function settings(root, ctx, args) {
                 timer: +f('timer').value,
                 reps: +f('reps').value,
                 repNames: f('repNames').value.trim(),
+                pages: f('pagesOn').checked ? { per: Math.min(50, Math.max(1, Math.round(+f('per').value) || 1)), next: Math.max(1, Math.round(+f('next').value) || 1) } : null,
               };
             },
           },
@@ -197,7 +209,8 @@ export default function settings(root, ctx, args) {
         onMount(m) {
           const sync = () => {
             const k2 = m.querySelector('[name=kind]:checked')?.value || kind;
-            m.querySelector('.only-routine').hidden = k2 !== 'routine';
+            m.querySelectorAll('.only-routine').forEach((x) => (x.hidden = k2 !== 'routine'));
+            m.querySelector('.book-nums').hidden = !m.querySelector('[name=pagesOn]').checked;
             m.querySelector('.only-once').hidden = k2 !== 'once';
           };
           sync();
@@ -219,7 +232,11 @@ export default function settings(root, ctx, args) {
         const list = kind === 'routine' ? s.routines : s.todayTasks;
         const it = list.find((x) => x.id === existing.id);
         Object.assign(it, base, kind === 'routine' ? { days: res.days } : { date: res.date });
-      } else if (res.kind === 'routine') s.routines.push({ id: newId('r'), ...base, days: res.days });
+        if (kind === 'routine') {
+          if (res.pages) it.pages = res.pages;
+          else delete it.pages;
+        }
+      } else if (res.kind === 'routine') s.routines.push({ id: newId('r'), ...base, days: res.days, ...(res.pages ? { pages: res.pages } : {}) });
       else s.todayTasks.push({ id: newId('o'), ...base, date: res.date });
     });
     paint();
@@ -543,6 +560,47 @@ export default function settings(root, ctx, args) {
     },
     new: () => editTask('once', null),
     newRoutine: () => editTask('routine', null),
+    async pages(b) {
+      const s0 = store.get();
+      const t = s0.routines.find((x) => x.id === b.dataset.id);
+      const pg = t && pagesFor(s0, t, planDay, k);
+      if (!pg) return;
+      const res = await modal(
+        `<h2>📖 ${esc(t.title)}</h2>
+         <p>${dayLabel(planDay)} (${koreanDate(planDay)}) 풀 쪽 — 숫자만 적으면 돼요</p>
+         <div class="fld row2 book-nums">
+           <label>P <input name="from" type="number" inputmode="numeric" min="1" value="${pg.from}"></label>
+           <label>~ P <input name="to" type="number" inputmode="numeric" min="1" value="${pg.to}"></label>
+         </div>
+         <p class="hint">그다음 날부터는 여기서 이어서 하루 ${t.pages.per}쪽씩 예상해요.</p>`,
+        {
+          buttons: [
+            { label: '취소', value: null },
+            ...(pg.set ? [{ label: '예상대로 되돌리기', value: 'reset' }] : []),
+            {
+              label: '저장',
+              cls: 'primary',
+              collect(m) {
+                const from = Math.round(+m.querySelector('[name=from]').value);
+                const to = Math.round(+m.querySelector('[name=to]').value);
+                if (!(from >= 1) || !(to >= from)) {
+                  toast('끝 쪽은 시작 쪽보다 크거나 같아야 해요');
+                  return false;
+                }
+                return { from, to };
+              },
+            },
+          ],
+          onMount(m) {
+            setTimeout(() => m.querySelector('[name=from]').select(), 100);
+          },
+        },
+      );
+      if (!res) return;
+      store.update((s) => setPages(s, planDay, t.id, res === 'reset' ? null : res));
+      toast(res === 'reset' ? '예상대로 되돌렸어요' : `${dayLabel(planDay)}은 ${pageLabel(res)}`);
+      repaint();
+    },
     skip(b) {
       const off = store.update((s) => toggleSkip(s, planDay, b.dataset.id));
       toast(off ? `${dayLabel(planDay)}은 빼요` : '다시 넣었어요');

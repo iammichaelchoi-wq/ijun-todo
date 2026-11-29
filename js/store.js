@@ -31,6 +31,8 @@ export function defaultState() {
     character: 'auto', // auto: 넣은 이미지와 토리를 번갈아 / tori: 토리만
     routines: defaultRoutines(),
     todayTasks: [], // {id,title,icon,date,timer,reps}
+    pageLog: {}, // { 'YYYY-MM-DD': { 루틴 id: {from, to, prev} } } — 쪽수 할 일을 한 기록
+    pageSet: {}, // { 'YYYY-MM-DD': { 루틴 id: {from, to} } } — 부모가 그날 쪽을 직접 정한 것
     skips: {}, // { 'YYYY-MM-DD': [루틴 id] } — 그날만 빼는 루틴
     checks: {}, // { 'YYYY-MM-DD': { taskId: 체크한 시각 } }
     days: {}, // { 'YYYY-MM-DD': { todo: 시각, bonus: 시각 } } — 달력 기록
