@@ -14,13 +14,14 @@ const SUBJECTS = [
 const THEMES = [
   { id: 'monster', icon: '👾', name: '몬스터 물리치기', desc: '정답을 맞히면 활을 쏴요!' },
   { id: 'race', icon: '🏎️', name: '자동차 경주', desc: '정답을 맞히면 부릉! 가속!' },
+  { id: 'battle', icon: '✨', name: '몬스터 대모험', desc: '새 버전 (시험판) · 콤보 필살기!' },
 ];
 
 export default function gameSelect(root, ctx) {
   const s = store.get();
   let subject = s.game.lastSubject || 'math';
   // 테마는 지난번과 다른 것을 먼저 골라 둔다 (번갈아 나오게)
-  let theme = s.game.lastTheme === 'monster' ? 'race' : 'monster';
+  let theme = s.game.lastTheme === 'monster' ? 'race' : s.game.lastTheme === 'battle' ? 'battle' : 'monster';
 
   function paint() {
     const g = store.get().game;
@@ -70,7 +71,7 @@ export default function gameSelect(root, ctx) {
         st.game.lastSubject = subject;
         st.game.lastTheme = theme;
       });
-      ctx.go(`play/${subject}/${theme}`);
+      ctx.go(theme === 'battle' ? `battle/${subject}` : `play/${subject}/${theme}`);
     },
   });
   paint();

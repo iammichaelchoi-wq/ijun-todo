@@ -38,12 +38,12 @@ export function awardTodo(state, key, now) {
 }
 
 /**
- * 마지막 체크를 실수로 눌렀다가 바로(UNDO_MS 안) 취소하면 방금 준 스티커도 되돌린다.
- * 그 뒤에는 되돌리지 않는다.
+ * 체크를 취소해서 «다 함»이 풀리면 그날 받은 할 일 스티커도 되돌린다 (다시 다 하면 다시 받는다).
+ * anytime:false 면 UNDO_MS 안에만 (옛 동작).
  */
-export function revokeTodo(state, key, now) {
+export function revokeTodo(state, key, now, { anytime = false } = {}) {
   const d = state.days[key];
-  if (!d?.todo || now - d.todo >= UNDO_MS) return false;
+  if (!d?.todo || (!anytime && now - d.todo >= UNDO_MS)) return false;
   const idx = state.stickers.findLastIndex((s) => s.date === key && s.kind === 'todo');
   if (idx >= 0) state.stickers.splice(idx, 1);
   delete d.todo;

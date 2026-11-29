@@ -127,3 +127,14 @@ test('스티커 초기화: 3판·소원 모두 0, 달력과 코인은 그대로,
   adjustManual(s, 5, '2026-11-29', 2, 'todo');
   assert.equal(wishProgress(s, 'todo').available, 1);
 });
+
+test('체크 취소(언제든)로 «다 함»이 풀리면 할 일 스티커를 되돌리고, 다시 다 하면 다시 준다', () => {
+  const s = defaultState();
+  const key = '2026-11-29';
+  assert.equal(awardTodo(s, key, 1000), true);
+  assert.equal(revokeTodo(s, key, 1000 + 60_000), false); // 옛 동작: 5초 지나면 안 됨
+  assert.equal(revokeTodo(s, key, 1000 + 60_000, { anytime: true }), true);
+  assert.equal(wishProgress(s, 'todo').total, 0);
+  assert.equal(awardTodo(s, key, 2000), true);
+  assert.equal(wishProgress(s, 'todo').total, 1);
+});

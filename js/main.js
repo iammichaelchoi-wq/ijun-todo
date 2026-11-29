@@ -7,13 +7,14 @@ import { loadCharacters, rotate } from './ui/character.js';
 import home from './screens/home.js';
 import gameSelect from './screens/game-select.js';
 import play from './screens/play.js';
+import battle from './screens/battle.js';
 import english from './screens/english.js';
 import board from './screens/board.js';
 import settings from './screens/settings.js';
 import setup from './screens/setup.js';
 import shop from './screens/shop.js';
 
-const ROUTES = { home, game: gameSelect, play, english, board, settings, setup, shop };
+const ROUTES = { home, game: gameSelect, play, battle, english, board, settings, setup, shop };
 
 const root = document.getElementById('app');
 // 태블릿에서 길게 누르면 뜨는 «오른쪽 클릭» 메뉴(이미지 저장 등)를 막는다. 글 쓰는 칸은 붙여넣기 때문에 둔다
@@ -54,7 +55,7 @@ function render() {
   root.innerHTML = '';
   root.className = `screen-${name}`;
   // 화면에 맞는 배경음악 (전투·경주는 게임 화면, 설정 화면은 조용히)
-  sound.music(name === 'play' ? (args[1] === 'race' ? 'race' : 'battle') : name === 'settings' || name === 'setup' ? null : 'field');
+  sound.music(name === 'battle' ? 'battle' : name === 'play' ? (args[1] === 'race' ? 'race' : 'battle') : name === 'settings' || name === 'setup' ? null : 'field');
   cleanup = ROUTES[name](root, ctx, args) || null;
   window.scrollTo(0, 0);
 }

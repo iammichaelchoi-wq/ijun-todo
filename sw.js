@@ -2,7 +2,7 @@
 // 앱 파일을 고친 뒤 배포하면 다음에 앱을 열 때 자동으로 새 파일을 받아 온다(stale-while-revalidate).
 // 파일 목록을 바꿨다면 VERSION 숫자를 올려 주세요.
 
-const VERSION = 'v15';
+const VERSION = 'v16';
 const CACHE = `ijun-todo-${VERSION}`;
 
 const FILES = [
@@ -34,11 +34,15 @@ const FILES = [
   'js/ui/pinpad.js',
   'js/ui/timer.js',
   'js/ui/celebrate.js',
+  'js/ui/game-end.js',
+  'js/game/battle-scene.js',
+  'js/vendor/phaser.min.js',
   'js/screens/home.js',
   'js/screens/setup.js',
   'js/screens/board.js',
   'js/screens/game-select.js',
   'js/screens/play.js',
+  'js/screens/battle.js',
   'js/screens/english.js',
   'js/screens/settings.js',
   'js/screens/shop.js',

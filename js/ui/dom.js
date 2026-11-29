@@ -64,10 +64,10 @@ export function modal(inner, { buttons = [{ label: '확인', value: true, cls: '
   });
 }
 
-export function confirmBox(msg, okLabel = '확인', danger = false) {
+export function confirmBox(msg, okLabel = '확인', danger = false, cancelLabel = '취소') {
   return modal(`<p class="modal-msg">${msg}</p>`, {
     buttons: [
-      { label: '취소', value: false },
+      { label: cancelLabel, value: false },
       { label: okLabel, value: true, cls: danger ? 'danger' : 'primary' },
     ],
   });

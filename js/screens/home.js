@@ -3,7 +3,7 @@
 import * as store from '../store.js';
 import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS, addDays, pagesFor, pageLabel } from '../logic/day.js';
 import { awardTodo, revokeTodo, todayStatus, wishProgress, wishesAvailable } from '../logic/stickers.js';
-import { esc, delegate, koreanDate, toast } from '../ui/dom.js';
+import { esc, delegate, koreanDate, toast, confirmBox } from '../ui/dom.js';
 import { characterHTML, setMood } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { runTimer } from '../ui/timer.js';
@@ -161,16 +161,35 @@ export default function home(root, ctx) {
     }
   }
 
+  // 되돌리기: 5초 안 버튼은 바로, 그 뒤에는 체크된 카드를 눌러 «취소할까?» 확인 후 (오늘 안에는 언제든)
   function doUndo(id) {
     const now = Date.now();
     const ok = store.update((s) => {
-      const r = uncheck(s, k, id, now);
-      if (r && revokeTodo(s, k, now)) revokeTodoCoins(s);
+      const r = uncheck(s, k, id, now, { parent: true });
+      if (r && revokeTodo(s, k, now, { anytime: true })) revokeTodoCoins(s);
       return r;
     });
     if (ok) {
       sound.play('undo');
       paint();
+    }
+  }
+
+  async function askUndo(id) {
+    const s = store.get();
+    const t = tasksFor(s, k).find((x) => x.id === id);
+    if (!t) return;
+    const loseSticker = todayStatus(s, k).todo;
+    sound.play('tap');
+    const ok = await confirmBox(
+      `«${esc(t.title)}» 체크를 취소할까?<br><small>잘못 눌렀을 때만 취소해요.${loseSticker ? '<br>오늘 받은 ⭐ 스티커와 코인도 같이 빠지고, 다시 다 하면 다시 받아요.' : ''}</small>`,
+      '↩ 체크 취소',
+      false,
+      '그대로 두기',
+    );
+    if (ok) {
+      doUndo(id);
+      toast('체크를 취소했어요');
     }
   }
 
@@ -257,7 +276,8 @@ export default function home(root, ctx) {
       const id = t.dataset.id;
       const s = store.get();
       if (checksFor(s, k)[id]) {
-        if (!canUndo(checksFor(s, k)[id], Date.now())) toast('이미 했어요! 👍');
+        if (canUndo(checksFor(s, k)[id], Date.now())) return; // 5초 안에는 «되돌리기» 버튼으로
+        askUndo(id);
         return;
       }
       doCheck(id);
