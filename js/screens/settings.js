@@ -3,7 +3,7 @@
 import * as store from '../store.js';
 import { newId } from '../store.js';
 import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday, routinesOnWeekday, removeWeekday, copyWeekday, pagesFor, pageLabel, setPages, pageInt } from '../logic/day.js';
-import { wishProgress, adjustManual, awardTodo, PER_WISH, BOARDS, boardOf, grantWish } from '../logic/stickers.js';
+import { wishProgress, adjustManual, awardTodo, PER_WISH, BOARDS, boardOf, grantWish, resetStickers } from '../logic/stickers.js';
 import { DEFAULT_RATIO } from '../logic/quiz-math.js';
 import { WORDS, PHRASES } from '../data/words.js';
 import { SENTENCES } from '../data/sentences.js';
@@ -289,6 +289,7 @@ export default function settings(root, ctx, args) {
       <h2>스티커판 <small>판마다 ${PER_WISH}개를 모으면 소원권 1장 · 이준이가 스티커판에서 직접 소원을 적어요</small></h2>
       <ul class="set-list">${BOARDS.map(boardRow).join('')}</ul>
       <p class="help">⭐ 할 일 판: 할 일을 다 하면 자동 · 🏅 보너스 판: 보너스 게임을 이기면 하루 1개 자동 · 💖 엄마아빠 선물 판: 칭찬할 일이 있을 때 여기서 주세요.</p>
+      <div class="btn-row"><button class="btn danger" data-act="stkReset">스티커 초기화 (3판 모두 0개로)</button></div>
     </section>
     <section class="set-sec">
       <h2>이준이 소원 <small>들어주면 «✔ 들어줬어요»를 눌러 주세요 — 스티커판에 ✅ 로 보여요</small></h2>
@@ -654,6 +655,17 @@ export default function settings(root, ctx, args) {
     },
     grant(b) {
       store.update((s) => grantWish(s, b.dataset.id, k));
+      repaint();
+    },
+    async stkReset() {
+      const s0 = store.get();
+      const waiting = s0.wishes.filter((w) => !w.done).length;
+      const msg = `스티커 <b>${s0.stickers.length}개</b>와 소원 <b>${s0.wishes.length}개</b>를 모두 지우고 3판을 0개부터 다시 시작해요.${
+        waiting ? `<br>아직 안 들어준 소원이 <b>${waiting}개</b> 있어요.` : ''
+      }<br>달력 기록과 코인은 그대로예요. 되돌릴 수 없어요 — 걱정되면 먼저 «백업»을 받아 두세요.`;
+      if (!(await confirmBox(msg, '초기화', true))) return;
+      store.update((s) => resetStickers(s));
+      toast('스티커를 초기화했어요');
       repaint();
     },
     async delwish(b) {

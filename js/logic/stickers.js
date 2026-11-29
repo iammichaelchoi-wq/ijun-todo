@@ -98,6 +98,18 @@ export function adjustManual(state, delta, key, now, board = 'gift') {
   }
 }
 
+/**
+ * 부모: 스티커판을 처음부터 (3판 모두). 소원도 함께 지운다 —
+ * 소원은 소원권(스티커 5개)을 쓴 기록이라, 남겨 두면 새로 모은 소원권이 옛 소원에 먹힌다.
+ * 달력 기록(state.days)과 코인은 그대로 둔다.
+ */
+export function resetStickers(state) {
+  const n = { stickers: state.stickers.length, wishes: state.wishes.length };
+  state.stickers = [];
+  state.wishes = [];
+  return n;
+}
+
 /** 이준이가 소원을 적는다 (그 판에 소원권이 있어야). @returns 소원 또는 null */
 export function makeWish(state, board, text, date, now) {
   if (wishProgress(state, board).available <= 0) return null;

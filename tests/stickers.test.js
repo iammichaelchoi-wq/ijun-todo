@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awardTodo, awardBonus, revokeTodo, wishProgress, autoStickersOn, adjustManual, makeWish, grantWish } from '../js/logic/stickers.js';
+import { awardTodo, awardBonus, revokeTodo, wishProgress, autoStickersOn, adjustManual, makeWish, grantWish, resetStickers } from '../js/logic/stickers.js';
 import { UNDO_MS, addDays } from '../js/logic/day.js';
 import { defaultState } from '../js/store.js';
 
@@ -111,4 +111,19 @@ test('백업 파일 형식 확인과 복원', async () => {
   assert.equal(m.game.seconds, 60);
   assert.equal(m.game.questions, 10);
   assert.deepEqual(m.game.mathRatio, { single: 50, teen: 30, mul: 20 });
+});
+
+test('스티커 초기화: 3판·소원 모두 0, 달력과 코인은 그대로, 다시 모으면 소원권이 바로 생긴다', () => {
+  const s = defaultState();
+  for (let i = 0; i < 5; i++) adjustManual(s, 1, '2026-11-0' + (i + 1), 1, 'todo');
+  makeWish(s, 'todo', '놀이터', '2026-11-05', 1);
+  s.days['2026-11-05'] = { todo: 1 };
+  s.coins = 30;
+  assert.deepEqual(resetStickers(s), { stickers: 5, wishes: 1 });
+  assert.equal(wishProgress(s, 'todo').total, 0);
+  assert.equal(s.wishes.length, 0);
+  assert.deepEqual(s.days['2026-11-05'], { todo: 1 });
+  assert.equal(s.coins, 30);
+  adjustManual(s, 5, '2026-11-29', 2, 'todo');
+  assert.equal(wishProgress(s, 'todo').available, 1);
 });
