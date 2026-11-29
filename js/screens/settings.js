@@ -456,7 +456,7 @@ export default function settings(root, ctx, args) {
     <section class="set-sec">
       <h2>백업 불러오기 (복원)</h2>
       <p class="help">지금 데이터가 백업 파일 내용으로 <b>바뀝니다</b>.</p>
-      <label class="btn file-btn">백업 파일 고르기<input type="file" id="bkFile" accept="application/json,.json" hidden></label>
+      <label class="btn file-btn">백업 파일 고르기<input type="file" id="bkFile" hidden></label>
     </section>
     <section class="set-sec">
       <h2>비밀번호</h2>
@@ -802,19 +802,32 @@ export default function settings(root, ctx, args) {
     } else if (t.id === 'bkFile' && t.files[0]) {
       try {
         const text = await t.files[0].text();
-        const data = JSON.parse(text);
-        store.parseBackup(text); // 형식 확인
-        if (!(await confirmBox('지금 데이터를 이 백업 내용으로 바꿀까요?', '복원하기', true))) return;
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error('백업 파일(.json)이 아니에요. «이준이할일-백업-….json» 파일을 골라 주세요.');
+        }
+        const ns = store.parseBackup(text); // 형식 확인
+        const imgN = Array.isArray(data.images) ? data.images.length : 0;
+        const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+        const summary = `할 일 <b>${ns.routines.length}개</b> · 스티커 <b>${ns.stickers.length}개</b> · 코인 <b>${ns.coins}</b> · 그림 <b>${imgN}장</b>${when ? `<br>백업한 때: ${esc(when)}` : ''}`;
+        const ok = await confirmBox(
+          `이 백업으로 지금 데이터를 바꿀까요?<br>${summary}${imgN ? '' : '<br>그림이 없는 백업이라 지금 넣어 둔 그림은 그대로 둬요.'}<br>비밀번호도 백업 때 비밀번호로 바뀌어요.`,
+          '복원하기',
+          true,
+        );
+        if (!ok) return;
         store.importJSON(text);
         if (Array.isArray(data.images)) {
           await clearImages();
           for (const im of data.images) await putImage({ id: im.id, name: im.name, mood: im.mood, blob: await dataURLToBlob(im.data) });
         }
         await loadCharacters();
-        toast('복원했어요');
-        repaint();
+        toast(`복원했어요 — 할 일 ${store.get().routines.length}개${imgN ? ` · 그림 ${imgN}장` : ''}`, 3500);
+        ctx.go('home'); // 바뀐 것을 바로 보이게
       } catch (err) {
-        toast(`복원하지 못했어요: ${err.message}`, 4000);
+        toast(`복원하지 못했어요: ${err.message}`, 5000);
       } finally {
         t.value = '';
       }
