@@ -2,7 +2,7 @@
 
 import * as store from '../store.js';
 import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS } from '../logic/day.js';
-import { awardTodo, revokeTodo, todayStatus, wishProgress } from '../logic/stickers.js';
+import { awardTodo, revokeTodo, todayStatus, wishProgress, wishesAvailable } from '../logic/stickers.js';
 import { esc, delegate, koreanDate, toast } from '../ui/dom.js';
 import { characterHTML, setMood } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
@@ -51,7 +51,8 @@ export default function home(root, ctx) {
     const now = Date.now();
     const { done, total } = progress(s, k);
     const st = todayStatus(s, k);
-    const wp = wishProgress(s);
+    const wp = wishProgress(s, 'todo');
+    const tickets = wishesAvailable(s);
     const pct = total ? Math.round((done / total) * 100) : 0;
 
     root.innerHTML = `<div class="home">
@@ -68,7 +69,7 @@ export default function home(root, ctx) {
             <span class="ts ${st.bonus ? 'on' : ''}" title="보너스 게임">${st.bonus ? '🏅' : '☆'}<small>게임</small></span>
           </div>
           <div class="ts-coins" data-act="go" data-to="shop/bag">🪙 <b>${s.coins}</b> 코인</div>
-          <div class="ts-wish">🎟 소원권까지 <b>${wp.inNext}</b> / 5${wp.available ? ` · 소원권 <b>${wp.available}</b>장!` : ''}</div>
+          <div class="ts-wish" data-act="go" data-to="board/todo">⭐ 소원까지 <b>${wp.inNext}</b> / 5${tickets ? ` · 🎟 <b>${tickets}</b>장!` : ''}</div>
         </div>
         <nav class="home-nav">
           <button class="nav-btn game" data-act="go" data-to="game"><span>🎮</span>보너스 게임</button>
@@ -120,9 +121,9 @@ export default function home(root, ctx) {
     let gotSticker = false;
     let newWish = false;
     if (isAllDone(s, k)) {
-      const before = wishProgress(s).earned;
+      const before = wishProgress(s, 'todo').earned;
       gotSticker = store.update((st) => awardTodo(st, k, now) && earnTodoCoins(st) > 0);
-      newWish = wishProgress(store.get()).earned > before;
+      newWish = wishProgress(store.get(), 'todo').earned > before;
     }
     paint();
     const card = root.querySelector(`.task[data-id="${CSS.escape(id)}"]`);
@@ -130,8 +131,8 @@ export default function home(root, ctx) {
     setMood(root.querySelector('.buddy'), 'happy');
     if (gotSticker) {
       await new Promise((r) => setTimeout(r, 450));
-      const rewards = ['<span class="rw-icon">⭐</span> 칭찬스티커 1개!', `<span class="rw-icon">🪙</span> 코인 +${{ ...DEFAULT_SHOP, ...s.shop }.perTodo}`];
-      if (newWish) rewards.push('<span class="rw-icon">🎟</span> 소원권이 생겼어! 엄마아빠한테 보여 줘!');
+      const rewards = ['<span class="rw-icon">⭐</span> 할 일 판에 스티커 1개!', `<span class="rw-icon">🪙</span> 코인 +${{ ...DEFAULT_SHOP, ...s.shop }.perTodo}`];
+      if (newWish) rewards.push('<span class="rw-icon">🎟</span> 할 일 판 5개 완성! 스티커판에서 소원을 적어 봐!');
       const st = todayStatus(store.get(), k);
       const v = await celebrate({
         title: '오늘 할 일 다 했다!',

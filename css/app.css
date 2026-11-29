@@ -771,3 +771,21 @@ body {
 @media (max-width: 700px) { .pdays { grid-template-columns: repeat(4, 1fr); } }
 .monster-scene .scene-info { right: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .gear .gear-power .gear-crit { display: block; font-style: normal; font-weight: 700; color: var(--ink2); letter-spacing: 0; }
+
+/* 스티커판 3개 · 소원 적기 */
+.stk-board h2 small { display: block; font-size: .9rem; color: var(--ink2); font-weight: 700; margin-top: 2px; }
+.wish-dots i { display: grid; place-items: center; font-style: normal; font-size: 1.4rem; }
+button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 800; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wish-go { margin-left: auto; background: var(--primary); color: #fff; border-radius: 14px; padding: 8px 16px; }
+.wish-list li { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.wish-list li em { margin-left: auto; font-style: normal; font-size: .9rem; color: var(--ink2); }
+.wish-list li.done em { color: #2f6b2f; }
+.tab-badge { font-style: normal; animation: glow 1.6s ease-in-out infinite; }
+.wish-write { text-align: center; }
+.wish-write p { color: var(--ink2); margin: 4px 0 12px; }
+.wish-input { width: 100%; font: inherit; font-size: 1.5rem; font-weight: 800; padding: 14px 16px; border-radius: 16px; border: 3px solid var(--primary); text-align: center; box-sizing: border-box; }
+.wish-ideas { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.wish-ideas .chip { border: 2px solid #d0d5dd; background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+.mini.strong { border-color: #344054; color: #344054; font-weight: 800; }
+.set-row.skipped-soft { opacity: .6; }
+.ts-wish { cursor: pointer; }

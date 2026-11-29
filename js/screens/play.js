@@ -362,17 +362,17 @@ export default function play(root, ctx, args) {
     if (win) {
       const drops = theme === 'monster' ? MONSTER_DROPS : RACE_DROPS;
       const kind = drops[Math.floor(Math.random() * drops.length)];
-      const before = wishProgress(store.get()).earned;
+      const before = wishProgress(store.get(), 'bonus').earned;
       const hadBonus = todayStatus(store.get(), k).bonus;
       const got = store.update((st) => {
         st.items.push({ id: `i${now}`, kind, date: k });
         return awardBonus(st, k, now);
       });
-      const newWish = wishProgress(store.get()).earned > before;
+      const newWish = wishProgress(store.get(), 'bonus').earned > before;
       const rewards = [`<span class="rw-icon">${ITEMS[kind].icon}</span> ${ITEMS[kind].name} 획득!`];
-      if (got) rewards.unshift('<span class="rw-icon">🏅</span> 보너스 스티커 1개!');
+      if (got) rewards.unshift('<span class="rw-icon">🏅</span> 보너스 판에 스티커 1개!');
       if (coinLine) rewards.push(coinLine);
-      if (newWish) rewards.push('<span class="rw-icon">🎟</span> 소원권이 생겼어!');
+      if (newWish) rewards.push('<span class="rw-icon">🎟</span> 보너스 판 5개 완성! 스티커판에서 소원을 적어 봐!');
       let title = '1등으로 골인!';
       let sub = hadBonus ? `${correct}개 맞혔어! (오늘 보너스 스티커는 이미 받았어 — 연습 성공!)` : `${correct}개 맞혔어! 정말 대단해!`;
       if (isMon) {

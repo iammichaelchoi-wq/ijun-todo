@@ -3,7 +3,7 @@
 import * as store from '../store.js';
 import { newId } from '../store.js';
 import { tasksFor, checksFor, check, uncheck, isAllDone, routinesOn, isSkipped, toggleSkip, copyOnceTo, addDays, weekday, routinesOnWeekday, removeWeekday, copyWeekday } from '../logic/day.js';
-import { wishProgress, adjustManual, useWish, awardTodo, PER_WISH } from '../logic/stickers.js';
+import { wishProgress, adjustManual, awardTodo, PER_WISH, BOARDS, boardOf, grantWish } from '../logic/stickers.js';
 import { DEFAULT_RATIO } from '../logic/quiz-math.js';
 import { WORDS, PHRASES } from '../data/words.js';
 import { SENTENCES } from '../data/sentences.js';
@@ -246,33 +246,36 @@ export default function settings(root, ctx, args) {
   // ───────── 스티커·소원 ─────────
   function stickersTab() {
     const s = store.get();
-    const wp = wishProgress(s);
+    const boardRow = (b) => {
+      const wp = wishProgress(s, b.id);
+      return `<li class="set-row">
+        <span class="row-icon">${b.icon}</span>
+        <span class="row-main"><b>${esc(b.name)} ${wp.total}개</b><small>다음 소원까지 ${wp.inNext}/${PER_WISH} · 남은 소원권 ${wp.available} · 쓴 소원권 ${wp.used}</small></span>
+        <button class="mini" data-act="adj" data-b="${b.id}" data-d="-1">−1</button>
+        <button class="mini ${b.id === 'gift' ? 'strong' : ''}" data-act="adj" data-b="${b.id}" data-d="1">${b.id === 'gift' ? '💖 선물 주기 +1' : '+1'}</button>
+      </li>`;
+    };
+    const wishes = s.wishes
+      .slice()
+      .reverse()
+      .map((w) => {
+        const b = boardOf(w.board);
+        return `<li class="set-row ${w.done ? 'skipped-soft' : ''}">
+          <span class="row-icon">${b.icon}</span>
+          <span class="row-main"><b>${esc(w.text)}</b><small>${esc(w.date)} 적음 · ${esc(b.name)}${w.done ? ` · ${esc(w.done)} 들어줌` : ' · 아직 안 들어줌'}</small></span>
+          <button class="mini ${w.done ? '' : 'strong'}" data-act="grant" data-id="${w.id}">${w.done ? '들어준 것 취소' : '✔ 들어줬어요'}</button>
+          <button class="mini del" data-act="delwish" data-id="${w.id}" aria-label="삭제">🗑</button>
+        </li>`;
+      })
+      .join('');
     return `<section class="set-sec">
-      <h2>스티커</h2>
-      <div class="stat-row">
-        <div class="stat"><b>${wp.total}</b><span>모은 스티커</span></div>
-        <div class="stat"><b>${wp.inNext} / ${PER_WISH}</b><span>다음 소원권까지</span></div>
-        <div class="stat"><b>${wp.available}</b><span>쓸 수 있는 소원권</span></div>
-        <div class="stat"><b>${wp.used}</b><span>쓴 소원권</span></div>
-      </div>
-      <div class="btn-row">
-        <button class="btn" data-act="adj" data-d="-1">스티커 −1</button>
-        <button class="btn" data-act="adj" data-d="1">스티커 ＋1</button>
-      </div>
+      <h2>스티커판 <small>판마다 ${PER_WISH}개를 모으면 소원권 1장 · 이준이가 스티커판에서 직접 소원을 적어요</small></h2>
+      <ul class="set-list">${BOARDS.map(boardRow).join('')}</ul>
+      <p class="help">⭐ 할 일 판: 할 일을 다 하면 자동 · 🏅 보너스 판: 보너스 게임을 이기면 하루 1개 자동 · 💖 엄마아빠 선물 판: 칭찬할 일이 있을 때 여기서 주세요.</p>
     </section>
     <section class="set-sec">
-      <h2>소원 사용 기록</h2>
-      <div class="inline-form">
-        <input id="wishText" maxlength="60" placeholder="예: 놀이터 30분 더">
-        <input id="wishDate" type="date" value="${k}">
-        <button class="btn primary" data-act="wish" ${wp.available ? '' : 'disabled'}>소원 사용 기록</button>
-      </div>
-      ${wp.available ? '' : '<p class="help">소원권이 생기면 기록할 수 있어요.</p>'}
-      <ul class="set-list">${s.wishes
-        .slice()
-        .reverse()
-        .map((w) => `<li class="set-row"><span class="row-main"><b>${esc(w.text)}</b><small>${esc(w.date)}</small></span><button class="mini del" data-act="delwish" data-id="${w.id}" aria-label="삭제">🗑</button></li>`)
-        .join('') || '<li class="muted">아직 없어요</li>'}</ul>
+      <h2>이준이 소원 <small>들어주면 «✔ 들어줬어요»를 눌러 주세요 — 스티커판에 ✅ 로 보여요</small></h2>
+      <ul class="set-list">${wishes || '<li class="muted">아직 없어요</li>'}</ul>
     </section>
     <section class="set-sec">
       <h2>코인 · 장비</h2>
@@ -588,14 +591,11 @@ export default function settings(root, ctx, args) {
       repaint();
     },
     adj(b) {
-      store.update((s) => adjustManual(s, Number(b.dataset.d), k, Date.now()));
+      store.update((s) => adjustManual(s, Number(b.dataset.d), k, Date.now(), b.dataset.b || 'gift'));
       repaint();
     },
-    wish() {
-      const text = val('wishText');
-      if (!text) return toast('소원 내용을 적어 주세요');
-      store.update((s) => useWish(s, text, val('wishDate') || k, Date.now()));
-      toast('소원 사용을 기록했어요');
+    grant(b) {
+      store.update((s) => grantWish(s, b.dataset.id, k));
       repaint();
     },
     async delwish(b) {

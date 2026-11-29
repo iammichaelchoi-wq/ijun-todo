@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awardTodo, awardBonus, revokeTodo, wishProgress, autoStickersOn, adjustManual, useWish } from '../js/logic/stickers.js';
+import { awardTodo, awardBonus, revokeTodo, wishProgress, autoStickersOn, adjustManual, makeWish, grantWish } from '../js/logic/stickers.js';
 import { UNDO_MS, addDays } from '../js/logic/day.js';
 import { defaultState } from '../js/store.js';
 
@@ -26,7 +26,7 @@ test('다음 날에는 다시 받을 수 있다', () => {
   assert.equal(s.stickers.length, 4);
 });
 
-test('스티커 5개마다 소원권 1장', () => {
+test('판마다 따로: 할 일 판 5개 → 소원권 1장 (보너스는 보너스 판에)', () => {
   const s = defaultState();
   let day = D;
   const seen = [];
@@ -34,17 +34,44 @@ test('스티커 5개마다 소원권 1장', () => {
     awardTodo(s, day, i);
     awardBonus(s, day, i);
     day = addDays(day, 1);
-    seen.push(wishProgress(s).earned);
+    seen.push(wishProgress(s, 'todo').earned);
   }
-  // 2,4,6,8,10,12 개 → 0,0,1,1,2,2 장
-  assert.deepEqual(seen, [0, 0, 1, 1, 2, 2]);
-  const p = wishProgress(s);
-  assert.equal(p.total, 12);
-  assert.equal(p.inNext, 2); // 5개 중 2개
-  assert.equal(p.available, 2);
-  useWish(s, '놀이터 30분 더', day, 9);
-  assert.equal(wishProgress(s).available, 1);
-  assert.equal(wishProgress(s).used, 1);
+  assert.deepEqual(seen, [0, 0, 0, 0, 1, 1]);
+  assert.equal(wishProgress(s, 'todo').total, 6);
+  assert.equal(wishProgress(s, 'todo').inNext, 1);
+  assert.equal(wishProgress(s, 'bonus').available, 1);
+  assert.equal(wishProgress(s, 'gift').total, 0);
+});
+
+test('이준이가 소원을 적는다: 소원권이 있어야, 엄마아빠가 들어주면 표시', () => {
+  const s = defaultState();
+  assert.equal(makeWish(s, 'todo', '놀이터', D, 1), null); // 소원권 없음
+  let day = D;
+  for (let i = 0; i < 5; i++) {
+    awardTodo(s, day, i);
+    day = addDays(day, 1);
+  }
+  const w = makeWish(s, 'todo', '  놀이터 30분 더 ', D, 2);
+  assert.equal(w.text, '놀이터 30분 더');
+  assert.equal(w.done, null);
+  assert.equal(wishProgress(s, 'todo').available, 0);
+  assert.equal(makeWish(s, 'todo', '하나 더', D, 3), null);
+  grantWish(s, w.id, D);
+  assert.equal(s.wishes[0].done, D);
+});
+
+test('옛 데이터: manual 은 선물 판, 판 없는 소원은 소원권 남은 판으로', async () => {
+  const { parseBackup } = await import('../js/store.js');
+  const stickers = [
+    ...Array.from({ length: 5 }, (_, i) => ({ date: D, kind: 'bonus', at: i })),
+    ...Array.from({ length: 2 }, (_, i) => ({ date: D, kind: 'todo', at: i })),
+    { date: D, kind: 'manual', at: 9 },
+  ];
+  const m = parseBackup(JSON.stringify({ routines: [], stickers, wishes: [{ id: 'w1', text: '아이스크림', date: D }] }));
+  assert.equal(wishProgress(m, 'gift').total, 1);
+  assert.equal(m.wishes[0].board, 'bonus');
+  assert.equal(m.wishes[0].done, D);
+  assert.equal(wishProgress(m, 'bonus').available, 0);
 });
 
 test('실수로 마지막 체크 → 바로 취소하면 스티커도 되돌린다 (그 뒤에는 안 됨)', () => {
@@ -57,13 +84,16 @@ test('실수로 마지막 체크 → 바로 취소하면 스티커도 되돌린�
   assert.equal(s.stickers.length, 1);
 });
 
-test('부모 수동 조정', () => {
+test('부모 조정은 판마다 (기본은 선물 판)', () => {
   const s = defaultState();
   adjustManual(s, 3, D, 1);
-  assert.equal(s.stickers.length, 3);
+  assert.equal(wishProgress(s, 'gift').total, 3);
+  awardTodo(s, D, 1);
   adjustManual(s, -5, D, 1);
-  assert.equal(s.stickers.length, 0);
-  assert.equal(wishProgress(s).available, 0);
+  assert.equal(wishProgress(s, 'gift').total, 0);
+  assert.equal(wishProgress(s, 'todo').total, 1); // 다른 판은 그대로
+  adjustManual(s, 2, D, 1, 'bonus');
+  assert.equal(wishProgress(s, 'bonus').total, 2);
 });
 
 test('백업 파일 형식 확인과 복원', async () => {

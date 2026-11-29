@@ -2,6 +2,7 @@
 
 import { DEFAULT_RATIO } from './logic/quiz-math.js';
 import { DEFAULT_SHOP } from './logic/shop.js';
+import { normalizeWishes } from './logic/stickers.js';
 
 const KEY = 'ijun-todo-v1';
 export const DATA_VERSION = 1;
@@ -33,8 +34,8 @@ export function defaultState() {
     skips: {}, // { 'YYYY-MM-DD': [루틴 id] } — 그날만 빼는 루틴
     checks: {}, // { 'YYYY-MM-DD': { taskId: 체크한 시각 } }
     days: {}, // { 'YYYY-MM-DD': { todo: 시각, bonus: 시각 } } — 달력 기록
-    stickers: [], // {date, kind:'todo'|'bonus'|'manual', at}
-    wishes: [], // {id, text, date}
+    stickers: [], // {date, kind:'todo'|'bonus'|'gift'(옛 'manual'), at} — 판 3개 (logic/stickers.js)
+    wishes: [], // {id, board, text, date, done} — 이준이가 적은 소원, done=들어준 날
     items: [], // {id, kind, date} — 게임에서 얻은 보물
     coins: 0,
     coinDays: {}, // { 'YYYY-MM-DD': 그날 게임으로 모은 코인 }
@@ -66,7 +67,7 @@ export function defaultState() {
 /** 옛 데이터나 빠진 항목을 기본값으로 채운다 */
 export function migrate(s) {
   const d = defaultState();
-  return {
+  return normalizeWishes({
     ...d,
     ...s,
     version: DATA_VERSION,
@@ -75,7 +76,8 @@ export function migrate(s) {
     shop: { ...d.shop, ...(s.shop || {}) },
     equip: { ...d.equip, ...(s.equip || {}) },
     adv: { ...d.adv, ...(s.adv || {}) },
-  };
+    wishes: (s.wishes || []).map((w) => ({ ...w })),
+  });
 }
 
 let state = null;
