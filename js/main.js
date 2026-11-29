@@ -39,8 +39,22 @@ function parse() {
   return { name: ROUTES[name] ? name : 'home', args };
 }
 
+// ───── 새 버전 자동 적용 ─────
+// 새 버전을 받으면(서비스 워커 교체) 잃을 것이 없는 화면에서만 한 번 다시 연다.
+// 게임·영어 놀이·설정 중이거나 창(축하·확인·비밀번호·타이머)이 떠 있으면 기다렸다가, 그런 화면으로 갈 때 연다.
+const SAFE_SCREENS = new Set(['home', 'game', 'board', 'shop']);
+let updateReady = false;
+const overlayOpen = () => Boolean(document.querySelector('.modal-back, .celebrate, .timer-back, .countdown'));
+function reloadIfSafe(name = currentName) {
+  if (!updateReady || !SAFE_SCREENS.has(name) || overlayOpen()) return false;
+  updateReady = false;
+  location.reload();
+  return true;
+}
+
 function render() {
   let { name, args } = parse();
+  if (reloadIfSafe(name)) return;
   if (!store.get().pin && name !== 'setup') name = 'setup';
   if (cleanup) {
     try {
@@ -82,7 +96,23 @@ async function boot() {
   render();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('서비스워커 등록 실패', e));
+    const hadController = Boolean(navigator.serviceWorker.controller); // 처음 설치 때는 다시 열 필요 없음
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      updateReady = true;
+      reloadIfSafe();
+    });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => {
+        // 앱을 오래 켜 두는 태블릿: 다시 볼 때마다 새 버전이 있는지 확인
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      })
+      .catch((e) => console.warn('서비스워커 등록 실패', e));
+    // 창이 닫힌 뒤에도 적용되게 (축하 창을 닫고 홈에 머무는 경우)
+    setInterval(() => reloadIfSafe(), 5_000);
   }
 }
 
