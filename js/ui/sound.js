@@ -430,3 +430,10 @@ export function unlockOnFirstTouch() {
     else ctx.resume();
   });
 }
+
+/** 녹음하는 동안 배경음악 잠깐 끄기 (refreshMusic 으로 다시 켠다) */
+export function pauseMusic() {
+  const w = wanted;
+  music(null);
+  wanted = w;
+}

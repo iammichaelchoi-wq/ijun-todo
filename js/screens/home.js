@@ -7,6 +7,9 @@ import { esc, delegate, koreanDate, toast, confirmBox, modal } from '../ui/dom.j
 import { characterHTML, setMood } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { runTimer } from '../ui/timer.js';
+import { openTimer } from '../ui/countdown.js';
+import { recordDiary, playClip } from '../ui/voice.js';
+import { clockText, bedtimeText } from '../logic/clock.js';
 import { celebrate } from '../ui/celebrate.js';
 import { starAward } from '../ui/star-award.js';
 import { bioVerify } from '../ui/bio.js';
@@ -50,6 +53,8 @@ export default function home(root, ctx) {
       <span class="task-icon">${esc(t.icon || '⭐')}</span>
       <span class="task-title">${esc(t.title)}${pg ? `<em class="task-pages">📖 ${pageLabel(pg)}</em>` : ''}${t.kind === 'once' ? '<small>오늘만</small>' : ''}</span>
       ${t.timer && !at && view === k ? `<button class="task-timer" data-act="timer" data-id="${esc(t.id)}">⏱ ${t.timer >= 60 ? t.timer / 60 + '분' : t.timer + '초'}${t.reps > 1 ? ` ×${t.reps}` : ''}</button>` : ''}
+      ${t.record && !at && view === k ? `<button class="task-timer task-rec" data-act="record" data-id="${esc(t.id)}">🎙 녹음</button>` : ''}
+      ${t.record && at ? `<button class="task-timer task-play" data-act="play" data-id="${esc(t.id)}">▶ 듣기</button>` : ''}
       ${undo ? `<button class="task-undo" data-act="undo" data-id="${esc(t.id)}">되돌리기 <b data-undo-at="${at}"></b></button>` : ''}
       <span class="task-check">${at ? '✔' : ''}</span>
     </div>`;
@@ -162,6 +167,10 @@ export default function home(root, ctx) {
 
     root.innerHTML = `<div class="home">
       <aside class="home-side">
+        <div class="clock-box">
+          <div class="clock-row"><b class="clock" data-clock>${clockText(new Date())}</b><button class="kt-btn" data-act="timerOpen" aria-label="타이머">⏱ 타이머</button></div>
+          ${s.bedtimeOn !== false ? `<div class="bedtime" data-bed>${bedtimeText(new Date(), s.bedtime || '21:00')}</div>` : ''}
+        </div>
         <div class="home-date">${dayWord && view !== k ? `<small>${dayWord}</small> ` : ''}${koreanDate(view)}<button class="app-ver" data-act="ver" aria-label="새 버전 확인">${APP_VERSION} · ${+APP_DATE.slice(5, 7)}월 ${+APP_DATE.slice(8)}일 업데이트</button></div>
         <div class="buddy">
           <div class="bubble">${esc(bubbleText())}</div>
@@ -232,6 +241,12 @@ export default function home(root, ctx) {
     return null;
   }
 
+  async function startRecord(task) {
+    if (view !== k) return;
+    sound.play('tap');
+    if (await recordDiary(task, k)) doCheck(task.id);
+  }
+
   async function doCheck(id) {
     const now = Date.now();
     const bossBeforeLeft = bossOf(store.get(), k).left;
@@ -276,7 +291,7 @@ export default function home(root, ctx) {
       `<h2>${day === k ? '오늘' : '어제'} 할 일 검사</h2>
       <p class="help">제대로 못 한 것은 «다시 하기»를 눌러 주세요. 모두 잘했으면 별을 줘요.</p>
       <ul class="insp-list">${tasks
-        .map((t) => `<li data-id="${esc(t.id)}"><span>${esc(t.icon || '⭐')}</span><span class="it">${esc(t.title)}</span><button type="button" data-redo="${esc(t.id)}">✔ 잘했어</button></li>`)
+        .map((t) => `<li data-id="${esc(t.id)}"><span>${esc(t.icon || '⭐')}</span><span class="it">${esc(t.title)}</span>${t.record ? `<button type="button" class="insp-play" data-play="${esc(t.id)}">▶ 듣기</button>` : ''}<button type="button" data-redo="${esc(t.id)}">✔ 잘했어</button></li>`)
         .join('')}</ul>`,
       {
         cls: 'inspect-modal',
@@ -287,6 +302,11 @@ export default function home(root, ctx) {
         onMount(m) {
           const okBtn = m.querySelector('.modal-btns .primary');
           m.querySelector('.insp-list').addEventListener('click', (e) => {
+            const pl = e.target.closest('[data-play]');
+            if (pl) {
+              playClip(day, pl.dataset.play).then((ok) => ok || toast('녹음이 없어요'));
+              return;
+            }
             const b = e.target.closest('[data-redo]');
             if (!b) return;
             const id = b.dataset.redo;
@@ -500,7 +520,24 @@ export default function home(root, ctx) {
         askUndo(id);
         return;
       }
+      const task = tasksFor(s, k).find((x) => x.id === id);
+      if (task?.record) {
+        startRecord(task);
+        return;
+      }
       doCheck(id);
+    },
+    record(b) {
+      const t = tasksFor(store.get(), k).find((x) => x.id === b.dataset.id);
+      if (t) startRecord(t);
+    },
+    async play(b) {
+      sound.play('tap');
+      if (!(await playClip(view, b.dataset.id))) toast('녹음이 없어요');
+    },
+    timerOpen() {
+      sound.play('tap');
+      openTimer();
     },
     undo: (b) => doUndo(b.dataset.id),
     inspect() {
@@ -594,7 +631,16 @@ export default function home(root, ctx) {
           showBoss(true);
         }, 700)
       : null;
+  // 시계·잠자기까지: 다시 그리지 않고 글자만 바꾼다
+  const clockT = setInterval(() => {
+    const now = new Date();
+    const c = root.querySelector('[data-clock]');
+    if (c) c.textContent = clockText(now);
+    const b = root.querySelector('[data-bed]');
+    if (b) b.innerHTML = bedtimeText(now, store.get().bedtime || '21:00');
+  }, 10_000);
   return () => {
+    clearInterval(clockT);
     clearTimeout(lateT);
     off();
     clearTimeout(undoTimer);

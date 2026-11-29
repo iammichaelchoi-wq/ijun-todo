@@ -11,6 +11,7 @@ import { PRESETS, ICONS } from '../data/icons.js';
 import { esc, delegate, modal, confirmBox, toast, dayName, download, koreanDate } from '../ui/dom.js';
 import { choosePin } from '../ui/pinpad.js';
 import { bioSupported, bioRegister, bioVerify } from '../ui/bio.js';
+import { RECORD_OPTS, recordLabel, listClips, deleteClip } from '../ui/voice.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
 import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
@@ -47,7 +48,7 @@ export default function settings(root, ctx, args) {
   // ───────── 할 일 ─────────
   const daysText = (d) => (!d || d.length === 7 || d.length === 0 ? '매일' : d.slice().sort().map(dayName).join('·'));
   const bookText = (t) => (t.pages ? ` · 📖 하루 ${pageInt(t.pages.per)}쪽 · 다음 P${pageInt(t.pages.next)}` : '');
-  const timerText = (t) => (t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : '');
+  const timerText = (t) => (t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : '') + (t.record ? ` · 🎙 녹음 ${recordLabel(t.record)}` : '');
   const dayLabel = (d) => (d === k ? '오늘' : d === addDays(k, 1) ? '내일' : `${+d.slice(5, 7)}/${+d.slice(8)}`);
 
   function tasksTab() {
@@ -147,7 +148,7 @@ export default function settings(root, ctx, args) {
   }
 
   async function editTask(kind, existing, days = [0, 1, 2, 3, 4, 5, 6]) {
-    const t = existing ? { ...existing } : { title: '', icon: '⭐', days, timer: 0, reps: 1, date: planDay };
+    const t = existing ? { ...existing } : { title: '', icon: '⭐', days, timer: 0, reps: 1, record: 0, date: planDay };
     const isNew = !existing;
     const res = await modal(
       `<h2>${isNew ? '할 일 추가' : '할 일 수정'}</h2>
@@ -165,6 +166,8 @@ export default function settings(root, ctx, args) {
          <label>횟수 <select name="reps">${[1, 2, 3].map((v) => `<option value="${v}" ${v === (t.reps || 1) ? 'selected' : ''}>${v}번</option>`).join('')}</select></label>
          <label>이름(쉼표로) <input name="repNames" value="${esc(t.repNames || '')}" placeholder="예: 왼발,오른발"></label>
        </div>
+       <label class="fld">🎙 녹음 <select name="record"><option value="0">없음</option>${RECORD_OPTS.map((v) => `<option value="${v}" ${v === (t.record || 0) ? 'selected' : ''}>${recordLabel(v)}까지 (말하는 일기)</option>`).join('')}</select>
+         <small class="hint">켜면 이 할 일을 누를 때 녹음 창이 떠요. 아이가 30초~1분 중에 골라 녹음하고, 다 하면 체크돼요.</small></label>
        <div class="fld only-routine book-fld">
          <label class="chk"><input type="checkbox" name="pagesOn" ${t.pages ? 'checked' : ''}> 📖 쪽수 표시 <small>문제집처럼 매일 이어서 풀 때 (예: P30~P33)</small></label>
          <div class="row2 book-nums">
@@ -202,6 +205,7 @@ export default function settings(root, ctx, args) {
                 timer: +f('timer').value,
                 reps: +f('reps').value,
                 repNames: f('repNames').value.trim(),
+                record: +f('record').value,
                 pages: f('pagesOn').checked ? { per: Math.min(50, Math.max(1, Math.round(+f('per').value) || 1)), next: Math.max(1, Math.round(+f('next').value) || 1) } : null,
               };
             },
@@ -228,7 +232,7 @@ export default function settings(root, ctx, args) {
     );
     if (!res) return;
     store.update((s) => {
-      const base = { title: res.title, icon: res.icon, timer: res.timer, reps: res.reps, repNames: res.repNames };
+      const base = { title: res.title, icon: res.icon, timer: res.timer, reps: res.reps, repNames: res.repNames, record: res.record || 0 };
       if (existing) {
         const list = kind === 'routine' ? s.routines : s.todayTasks;
         const it = list.find((x) => x.id === existing.id);
@@ -258,6 +262,10 @@ export default function settings(root, ctx, args) {
           <label class="switch"><input type="checkbox" data-act="pcheck" data-id="${t.id}" ${c[t.id] ? 'checked' : ''}><span></span></label></li>`,
         )
         .join('') || '<li class="muted">오늘 할 일이 없어요</li>'}</ul>
+    </section>
+    <section class="set-sec">
+      <h2>🎙 말하는 일기 듣기 <small>녹음은 이 태블릿 안에만 있어요 (백업 파일에는 안 들어가요)</small></h2>
+      <div id="voiceList"><p class="muted">불러오는 중…</p></div>
     </section>`;
   }
 
@@ -475,6 +483,7 @@ export default function settings(root, ctx, args) {
     <section class="set-sec">
       <h2>기타</h2>
       <label class="check-line"><input type="checkbox" data-act="soundToggle" ${s.sound ? 'checked' : ''}> 효과음 켜기</label>
+      <label class="check-line"><input type="checkbox" data-act="bedOn" ${s.bedtimeOn !== false ? 'checked' : ''}> 🌙 홈 화면에 «잠자기까지 남은 시간» 보이기 · 잠자는 시간 <input type="time" data-act="bedtime" value="${esc(s.bedtime || '21:00')}"></label>
       <p class="help">저장 공간: <span id="persistInfo">확인 중…</span></p>
       <button class="btn danger" data-act="reset">모든 데이터 지우기</button>
     </section>`;
@@ -503,6 +512,7 @@ export default function settings(root, ctx, args) {
     </div>`;
     if (paint.keepScroll) root.querySelector('.set-body').scrollTop = y;
     paint.keepScroll = false;
+    if (tab === 'checks') fillVoice();
     if (tab === 'backup') {
       navigator.storage?.persisted?.().then((p) => {
         const e = root.querySelector('#persistInfo');
@@ -510,6 +520,20 @@ export default function settings(root, ctx, args) {
       });
     }
   }
+  let voiceUrls = [];
+  async function fillVoice() {
+    const box = root.querySelector('#voiceList');
+    if (!box) return;
+    const clips = await listClips();
+    voiceUrls.forEach((u) => URL.revokeObjectURL(u));
+    voiceUrls = clips.map((c) => URL.createObjectURL(c.blob));
+    box.innerHTML = clips.length
+      ? `<ul class="set-list voice-list">${clips
+          .map((c, i) => `<li class="set-row"><span class="row-main"><b>${koreanDate(c.date)} · ${esc(c.title)}</b><small>${c.sec}초</small><audio controls preload="none" src="${voiceUrls[i]}"></audio></span><button class="mx-del" data-act="voiceDel" data-id="${esc(c.id)}" aria-label="녹음 지우기">🗑</button></li>`)
+          .join('')}</ul>`
+      : '<p class="muted">아직 녹음이 없어요. 할 일에 «🎙 녹음»을 켜면 여기서 들을 수 있어요.</p>';
+  }
+
   const repaint = () => {
     paint.keepScroll = true;
     paint();
@@ -538,7 +562,7 @@ export default function settings(root, ctx, args) {
         if (same) {
           const d = !same.days || same.days.length === 0 ? [0, 1, 2, 3, 4, 5, 6] : same.days;
           if (!d.includes(planWd)) same.days = [...d, planWd].sort();
-        } else s.routines.push({ id: newId('r'), title: p.title, icon: p.icon, days: [planWd], timer: 0, reps: 1 });
+        } else s.routines.push({ id: newId('r'), title: p.title, icon: p.icon, days: [planWd], timer: 0, reps: 1, record: p.record || 0 });
       });
       toast(`«${p.title}» 을(를) 매주 ${dayName(planWd)}요일에 넣었어요`);
       repaint();
@@ -565,7 +589,7 @@ export default function settings(root, ctx, args) {
     },
     preset(b) {
       const p = PRESETS[+b.dataset.i];
-      store.update((s) => s.todayTasks.push({ id: newId('o'), title: p.title, icon: p.icon, date: planDay, timer: 0, reps: 1 }));
+      store.update((s) => s.todayTasks.push({ id: newId('o'), title: p.title, icon: p.icon, date: planDay, timer: 0, reps: 1, record: p.record || 0 }));
       toast(`«${p.title}» 을(를) ${dayLabel(planDay)} 할 일에 넣었어요`);
       repaint();
     },
@@ -746,6 +770,12 @@ export default function settings(root, ctx, args) {
       download(`이준이할일-백업-${k}.json`, JSON.stringify(data, null, 2));
       toast('백업 파일을 내보냈어요');
     },
+    async voiceDel(b) {
+      if (!(await confirmBox('이 녹음을 지울까요? 지우면 다시 들을 수 없어요.', '지우기', true))) return;
+      await deleteClip(b.dataset.id);
+      toast('녹음을 지웠어요');
+      fillVoice();
+    },
     async bioOn() {
       if (!(await bioSupported())) {
         toast('이 기기·브라우저에서는 지문을 쓸 수 없어요. 태블릿 설정에서 지문을 먼저 등록해 주세요', 5000);
@@ -818,6 +848,10 @@ export default function settings(root, ctx, args) {
       store.update((s) => (s.english.useDefaults = t.checked));
     } else if (t.dataset.act === 'approvalToggle') {
       store.update((s) => (s.requireApproval = t.checked));
+    } else if (t.dataset.act === 'bedOn') {
+      store.update((s) => (s.bedtimeOn = t.checked));
+    } else if (t.dataset.act === 'bedtime') {
+      if (/^\d{2}:\d{2}$/.test(t.value)) store.update((s) => (s.bedtime = t.value));
     } else if (t.dataset.act === 'soundToggle') {
       store.update((s) => (s.sound = t.checked));
     } else if (t.name === 'charMode') {

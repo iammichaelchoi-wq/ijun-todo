@@ -45,7 +45,7 @@ function parse() {
 // 게임·영어 놀이·설정 중이거나 창(축하·확인·비밀번호·타이머)이 떠 있으면 기다렸다가, 그런 화면으로 갈 때 연다.
 const SAFE_SCREENS = new Set(['home', 'game', 'board', 'shop']);
 let updateReady = false;
-const overlayOpen = () => Boolean(document.querySelector('.modal-back, .celebrate, .timer-back, .countdown'));
+const overlayOpen = () => Boolean(document.querySelector('.modal-back, .celebrate, .timer-back, .countdown, .kt-pill'));
 function reloadIfSafe(name = currentName) {
   if (!updateReady || !SAFE_SCREENS.has(name) || overlayOpen()) return false;
   updateReady = false;

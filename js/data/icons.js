@@ -16,6 +16,7 @@ export const PRESETS = [
   { icon: '🔢', title: '수학 문제' },
   { icon: '🔤', title: '영어 공부' },
   { icon: '🎨', title: '그림일기' },
+  { icon: '🎙', title: '말하는 일기', record: 60 },
   { icon: '🪴', title: '식물 물 주기' },
   { icon: '🛌', title: '9시에 잠자리' },
 ];
