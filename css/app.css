@@ -36,7 +36,7 @@ body {
 }
 input, textarea, select { -webkit-user-select: text; user-select: text; font: inherit; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-#app { min-height: 100dvh; }
+#app { min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; } /* 전체화면: 카메라 구멍·모서리 피하기 */
 .loading { display: grid; place-items: center; height: 100dvh; font-size: 1.4rem; color: var(--ink2); }
 .muted { color: var(--muted); }
 [hidden] { display: none !important; }
