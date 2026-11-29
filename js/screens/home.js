@@ -97,7 +97,7 @@ export default function home(root, ctx) {
           <button class="edit-tasks ${view > k ? 'this-day' : ''}" data-act="editTasks" aria-label="할 일 바꾸기 (부모님)">✏️ ${view > k ? '이날 할 일 바꾸기' : '할 일 바꾸기'}</button>
           <button class="icon-btn ${s.music ? '' : 'off'}" data-act="music" aria-label="배경음악 켜기/끄기">🎵</button>
           <button class="icon-btn" data-act="sound" aria-label="효과음 켜기/끄기">${s.sound ? '🔊' : '🔇'}</button>
-          <button class="icon-btn lock" data-hold="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
+          <button class="icon-btn lock" data-hold="lock" data-act="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
         </header>
         ${view !== k ? `<div class="day-note">${view < k ? `${dayWord || md} 기록이에요. 체크는 오늘만 할 수 있어요.` : `${dayWord || md} 할 일 미리 보기예요. 체크는 그날 할 수 있어요.`} <button class="mini" data-act="day" data-d="0">오늘로 돌아가기</button></div>` : ''}
         <div class="tasks ${tasks.length > 6 ? 'many' : ''} ${view !== k ? 'preview' : ''}">
@@ -216,23 +216,36 @@ export default function home(root, ctx) {
 
   // 🔒 길게 누르기 (1초) — 아이가 실수로 열지 않게
   let holdT = null;
+  // 🔒 길게 누르기 (1초). 태블릿은 0.5초쯤 누르면 브라우저가 «오른쪽 클릭 메뉴»를 띄우고
+  // 터치를 가져가(pointercancel) 타이머가 끊겼다 → 메뉴를 막고, 메뉴가 뜨려는 순간도 «길게 누름»으로 친다.
+  let held = false; // 길게 눌러 열었으면 뒤따르는 click 의 «꾹 누르세요» 안내를 건너뛴다
+  const openFromHold = () => {
+    clearTimeout(holdT);
+    root.querySelector('.holding')?.classList.remove('holding');
+    if (held) return;
+    held = true;
+    openSettings();
+  };
   const onDown = (e) => {
     const b = e.target.closest('[data-hold=lock]');
     if (!b) return;
+    held = false;
     b.classList.add('holding');
-    holdT = setTimeout(() => {
-      b.classList.remove('holding');
-      openSettings();
-    }, 1000);
+    holdT = setTimeout(openFromHold, 1000);
   };
   const onUp = () => {
     clearTimeout(holdT);
     root.querySelector('.holding')?.classList.remove('holding');
   };
+  const onMenu = (e) => {
+    e.preventDefault();
+    if (e.target.closest('[data-hold=lock]') && root.querySelector('.holding')) openFromHold();
+  };
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointerup', onUp);
   root.addEventListener('pointerleave', onUp, true);
   root.addEventListener('pointercancel', onUp);
+  root.addEventListener('contextmenu', onMenu);
 
   const off = delegate(root, {
     task(t, e) {
@@ -270,7 +283,10 @@ export default function home(root, ctx) {
       sound.play('tap');
       paint();
     },
-    lock() {},
+    lock() {
+      if (held) return (held = false);
+      toast('🔒 부모님 설정: 1초 동안 꾹 누르고 있어 주세요');
+    },
     day(b) {
       sound.play('tap');
       const d = Number(b.dataset.d);
@@ -292,6 +308,7 @@ export default function home(root, ctx) {
     clearTimeout(undoTimer);
     clearTimeout(holdT);
     root.removeEventListener('pointerdown', onDown);
+    root.removeEventListener('contextmenu', onMenu);
     root.removeEventListener('pointerup', onUp);
     root.removeEventListener('pointerleave', onUp, true);
     root.removeEventListener('pointercancel', onUp);

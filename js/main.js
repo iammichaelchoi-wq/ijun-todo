@@ -16,6 +16,10 @@ import shop from './screens/shop.js';
 const ROUTES = { home, game: gameSelect, play, english, board, settings, setup, shop };
 
 const root = document.getElementById('app');
+// 태블릿에서 길게 누르면 뜨는 «오른쪽 클릭» 메뉴(이미지 저장 등)를 막는다. 글 쓰는 칸은 붙여넣기 때문에 둔다
+document.addEventListener('contextmenu', (e) => {
+  if (!e.target.closest('input, textarea')) e.preventDefault();
+});
 let cleanup = null;
 let currentName = '';
 let today = dateKey();

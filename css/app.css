@@ -73,6 +73,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .icon-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #d8d1e3; }
 
 /* 🔒 길게 누르기 진행 표시 */
+.lock { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .lock .hold-ring { position: absolute; inset: -5px; border-radius: 50%; border: 5px solid transparent; pointer-events: none; }
 .lock.holding .hold-ring { border-color: var(--primary); animation: hold 1s linear forwards; clip-path: inset(0 0 100% 0); }
 @keyframes hold { to { clip-path: inset(0 0 0 0); } }
