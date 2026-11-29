@@ -46,6 +46,7 @@ export function defaultState() {
     bossSeen: null, // 보스 설명 창을 보여 준 주 (주마다 한 번)
     requireApproval: true, // 할 일을 다 하면 엄마 검사(비밀번호)를 통과해야 ⭐ 를 준다
     approvalStart: null, // 엄마 검사를 시작한 날
+    bioId: null, // 엄마 지문 검사 (WebAuthn 자격 id, 이 기기에서만)
     coins: 0,
     coinDays: {}, // { 'YYYY-MM-DD': 그날 게임으로 모은 코인 }
     owned: [], // 상점에서 산 것 (무료 기본 장비는 빼고)

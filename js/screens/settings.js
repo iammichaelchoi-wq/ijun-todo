@@ -10,6 +10,7 @@ import { SENTENCES } from '../data/sentences.js';
 import { PRESETS, ICONS } from '../data/icons.js';
 import { esc, delegate, modal, confirmBox, toast, dayName, download, koreanDate } from '../ui/dom.js';
 import { choosePin } from '../ui/pinpad.js';
+import { bioSupported, bioRegister, bioVerify } from '../ui/bio.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
 import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
@@ -464,6 +465,14 @@ export default function settings(root, ctx, args) {
       <button class="btn" data-act="pin">비밀번호 바꾸기</button>
     </section>
     <section class="set-sec">
+      <h2>👆 엄마 지문으로 검사 <small>비밀번호는 아이가 옆에서 보고 외우기 쉬워요 — 엄마 검사를 지문으로 해요</small></h2>
+      ${s.bioId
+        ? `<p class="help">지문 검사를 쓰고 있어요. 지문이 안 되면 비밀번호로도 할 수 있어요.</p>
+           <div class="btn-row"><button class="btn" data-act="bioTest">지문 시험해 보기</button><button class="btn danger" data-act="bioOff">지문 검사 끄기</button></div>`
+        : `<p class="help">태블릿 «설정 → 생체 인식»에 등록된 지문을 써요. <b>이준이 지문이 등록돼 있으면 이준이도 통과</b>하니, 엄마 아빠 지문만 등록돼 있는지 확인해 주세요.</p>
+           <button class="btn primary" data-act="bioOn">지문 검사 켜기</button>`}
+    </section>
+    <section class="set-sec">
       <h2>기타</h2>
       <label class="check-line"><input type="checkbox" data-act="soundToggle" ${s.sound ? 'checked' : ''}> 효과음 켜기</label>
       <p class="help">저장 공간: <span id="persistInfo">확인 중…</span></p>
@@ -736,6 +745,28 @@ export default function settings(root, ctx, args) {
       }
       download(`이준이할일-백업-${k}.json`, JSON.stringify(data, null, 2));
       toast('백업 파일을 내보냈어요');
+    },
+    async bioOn() {
+      if (!(await bioSupported())) {
+        toast('이 기기·브라우저에서는 지문을 쓸 수 없어요. 태블릿 설정에서 지문을 먼저 등록해 주세요', 5000);
+        return;
+      }
+      try {
+        const id = await bioRegister();
+        store.update((s) => (s.bioId = id));
+        toast('지문 검사를 켰어요 👆');
+        paint();
+      } catch (err) {
+        toast(`지문을 등록하지 못했어요 (${esc(err.name || '취소')})`, 4000);
+      }
+    },
+    async bioTest() {
+      toast(store.get().bioId && (await bioVerify(store.get().bioId)) ? '지문 확인 성공 ✔' : '지문 확인이 안 됐어요', 3000);
+    },
+    async bioOff() {
+      store.update((s) => (s.bioId = null));
+      toast('지문 검사를 껐어요 (비밀번호로 검사)');
+      paint();
     },
     async pin() {
       const p = await choosePin();

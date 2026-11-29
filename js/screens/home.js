@@ -9,6 +9,7 @@ import * as sound from '../ui/sound.js';
 import { runTimer } from '../ui/timer.js';
 import { celebrate } from '../ui/celebrate.js';
 import { starAward } from '../ui/star-award.js';
+import { bioVerify } from '../ui/bio.js';
 import { pinPad, resetPin, FORGOT } from '../ui/pinpad.js';
 import { unlockSettings } from './settings.js';
 import { APP_VERSION, APP_DATE } from '../version.js';
@@ -266,7 +267,7 @@ export default function home(root, ctx) {
 
   /** 엄마 검사: 비밀번호 → 하나씩 «잘했어 / 다시 하기» → 모두 잘했으면 별 */
   async function inspect(day) {
-    const ok = await parentPin('👩 엄마 검사', `${day === k ? '오늘' : '어제'} 할 일을 확인해 주세요 · 비밀번호 4자리`);
+    const ok = await parentPin('👩 엄마 검사', `${day === k ? '오늘' : '어제'} 할 일을 확인해 주세요 · 비밀번호 4자리`, { bio: true });
     if (!ok) return;
     const s = store.get();
     const tasks = tasksFor(s, day);
@@ -413,7 +414,14 @@ export default function home(root, ctx) {
     const lock = store.get().pinLock;
     return Date.now() < lock.until ? `비밀번호를 여러 번 틀려서 ${Math.ceil((lock.until - Date.now()) / 60_000)}분 동안 잠겨 있어요` : '';
   };
-  async function parentPin(title, sub) {
+  async function parentPin(title, sub, { bio = false } = {}) {
+    // 지문을 등록해 두었으면 지문 먼저 (취소하거나 안 되면 비밀번호로)
+    const bioId = bio && store.get().bioId;
+    if (bioId) {
+      toast('👆 엄마 지문을 대 주세요', 2500);
+      if (await bioVerify(bioId)) return true;
+      toast('지문이 안 되면 비밀번호를 눌러 주세요', 2500);
+    }
     const pin = await pinPad({ title, sub: lockedSub() || sub, check: pinCheck });
     if (!pin) return false;
     store.update((st) => (st.pinLock = { wrong: 0, until: 0, level: 0 }));
