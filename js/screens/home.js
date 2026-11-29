@@ -56,6 +56,7 @@ export default function home(root, ctx) {
     const now = Date.now();
     const { done, total } = progress(s, view);
     const st = todayStatus(s, view);
+    const md = `${+view.slice(5, 7)}월 ${+view.slice(8)}일`;
     const dayWord = view === k ? '오늘' : view === addDays(k, -1) ? '어제' : view === addDays(k, 1) ? '내일' : '';
     const wp = wishProgress(s, 'todo');
     const tickets = wishesAvailable(s);
@@ -92,12 +93,12 @@ export default function home(root, ctx) {
           </div>
           <button class="day-btn" data-act="day" data-d="-1" aria-label="이전날">◀ 이전날</button>
           <button class="day-btn" data-act="day" data-d="1" aria-label="다음날">다음날 ▶</button>
-          <button class="edit-tasks" data-act="editTasks" aria-label="할 일 바꾸기 (부모님)">✏️ 할 일 바꾸기</button>
+          <button class="edit-tasks ${view > k ? 'this-day' : ''}" data-act="editTasks" aria-label="할 일 바꾸기 (부모님)">✏️ ${view > k ? '이날 할 일 바꾸기' : '할 일 바꾸기'}</button>
           <button class="icon-btn ${s.music ? '' : 'off'}" data-act="music" aria-label="배경음악 켜기/끄기">🎵</button>
           <button class="icon-btn" data-act="sound" aria-label="효과음 켜기/끄기">${s.sound ? '🔊' : '🔇'}</button>
           <button class="icon-btn lock" data-hold="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
         </header>
-        ${view !== k ? `<div class="day-note">${view < k ? `${dayWord || '지난날'} 기록이에요. 체크는 오늘만 할 수 있어요.` : `${dayWord || '다음'} 할 일 미리 보기예요. 체크는 그날 할 수 있어요.`} <button class="mini" data-act="day" data-d="0">오늘로 돌아가기</button></div>` : ''}
+        ${view !== k ? `<div class="day-note">${view < k ? `${dayWord || md} 기록이에요. 체크는 오늘만 할 수 있어요.` : `${dayWord || md} 할 일 미리 보기예요. 체크는 그날 할 수 있어요.`} <button class="mini" data-act="day" data-d="0">오늘로 돌아가기</button></div>` : ''}
         <div class="tasks ${tasks.length > 6 ? 'many' : ''} ${view !== k ? 'preview' : ''}">
           ${tasks.length ? tasks.map((t) => cardHTML(t, checks, now)).join('') : '<div class="empty">오늘은 할 일이 없어요 🎉<br><small>엄마 아빠가 «✏️ 할 일 바꾸기»에서 넣어 줄 거예요</small></div>'}
         </div>
@@ -279,7 +280,8 @@ export default function home(root, ctx) {
     },
     editTasks() {
       sound.play('tap');
-      openSettings('settings/tasks');
+      // 다음날을 보고 있으면 그 날짜 편집 화면으로 바로 (지난날·오늘은 오늘 화면)
+      openSettings(view > k ? `settings/tasks/${view}` : 'settings/tasks');
     },
   });
 

@@ -112,7 +112,7 @@ export default function settings(root, ctx, args) {
           .map((d) => `<button class="mini" data-act="wdCopy" data-wd="${d}">→ ${dayName(d)}</button>`)
           .join('')}<button class="mini" data-act="wdCopy" data-wd="weekdays">→ 평일 전체</button></div>
       </section>
-      <section class="set-sec">
+      <section class="set-sec" id="plan-date">
         <h2>날짜별로 바꾸기 <small>특별한 날만: 그날만 빼거나, 그날만 할 일을 넣어요</small></h2>
         <div class="pdays">${strip}</div>
         <h3 class="plan-title">${dayLabel(planDay)} (${koreanDate(planDay)}) 이준이 화면에 나올 할 일 <b>${tasksFor(s, planDay).length}개</b></h3>
@@ -752,7 +752,11 @@ export default function settings(root, ctx, args) {
   }
   root.addEventListener('change', onChange);
 
+  // 홈의 «이날 할 일 바꾸기»로 날짜를 받아 왔으면: 위 요일도 그 요일로, 날짜별 칸으로 스크롤
+  const fromHome = planDay !== k;
+  if (fromHome) planWd = weekday(planDay);
   paint();
+  if (fromHome) root.querySelector('#plan-date')?.scrollIntoView({ block: 'start' });
   return () => {
     unlocked = false; // 설정 화면을 떠나면 다시 잠긴다 (뒤로가기 포함)
     off();
