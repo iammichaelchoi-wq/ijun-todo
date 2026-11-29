@@ -13,6 +13,7 @@ import board from './screens/board.js';
 import settings from './screens/settings.js';
 import setup from './screens/setup.js';
 import shop from './screens/shop.js';
+import { checkUpdate } from './ui/update.js';
 
 const ROUTES = { home, game: gameSelect, play, battle, english, board, settings, setup, shop };
 
@@ -107,13 +108,22 @@ async function boot() {
       .then((reg) => {
         // 앱을 오래 켜 두는 태블릿: 다시 볼 때마다 새 버전이 있는지 확인
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          if (document.visibilityState !== 'visible') return;
+          reg.update().catch(() => {});
+          autoCheck();
         });
       })
       .catch((e) => console.warn('서비스워커 등록 실패', e));
     // 창이 닫힌 뒤에도 적용되게 (축하 창을 닫고 홈에 머무는 경우)
     setInterval(() => reloadIfSafe(), 5_000);
+    autoCheck();
   }
+}
+
+// 켤 때·다시 볼 때 서버 버전과 비교 → 다르면 잃을 것이 없는 화면에서 새 버전으로 다시 연다
+async function autoCheck() {
+  if (!SAFE_SCREENS.has(currentName) || overlayOpen()) return;
+  await checkUpdate().catch(() => {});
 }
 
 boot();

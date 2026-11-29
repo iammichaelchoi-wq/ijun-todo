@@ -10,6 +10,8 @@ import { runTimer } from '../ui/timer.js';
 import { celebrate } from '../ui/celebrate.js';
 import { pinPad, resetPin, FORGOT } from '../ui/pinpad.js';
 import { unlockSettings } from './settings.js';
+import { APP_VERSION, APP_DATE } from '../version.js';
+import { checkUpdate } from '../ui/update.js';
 import { earnTodoCoins, revokeTodoCoins, DEFAULT_SHOP } from '../logic/shop.js';
 import { streakInfo, payStreak, revokeStreak, nextMilestone, streakCoinsFor, bossOf, payBoss, revokeBoss, BOSS_COINS, ALL_DONE_BONUS, MAX_SHIELDS } from '../logic/quest.js';
 
@@ -112,7 +114,7 @@ export default function home(root, ctx) {
 
     root.innerHTML = `<div class="home">
       <aside class="home-side">
-        <div class="home-date">${dayWord && view !== k ? `<small>${dayWord}</small> ` : ''}${koreanDate(view)}</div>
+        <div class="home-date">${dayWord && view !== k ? `<small>${dayWord}</small> ` : ''}${koreanDate(view)}<button class="app-ver" data-act="ver" aria-label="새 버전 확인">${APP_VERSION} · ${+APP_DATE.slice(5, 7)}월 ${+APP_DATE.slice(8)}일 업데이트</button></div>
         <div class="buddy">
           <div class="bubble">${esc(bubbleText())}</div>
           ${characterHTML(total && done === total ? 'happy' : 'cheer', 'buddy-char')}
@@ -353,6 +355,13 @@ export default function home(root, ctx) {
       doCheck(id);
     },
     undo: (b) => doUndo(b.dataset.id),
+    async ver() {
+      toast('새 버전이 있는지 확인하고 있어요…');
+      const r = await checkUpdate();
+      if (r.state === 'latest') toast(`최신 버전이에요 (${APP_VERSION})`);
+      else if (r.state === 'offline') toast('인터넷이 연결되지 않아 확인하지 못했어요');
+      else if (r.state === 'stuck') toast(`새 버전(${r.latest})을 받지 못했어요. 앱을 완전히 닫았다가 다시 열어 주세요`, 5000);
+    },
     streak() {
       sound.play('tap');
       const si = streakInfo(store.get(), k);
