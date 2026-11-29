@@ -42,6 +42,10 @@ export function defaultState() {
     items: [], // {id, kind, date} — 게임에서 얻은 보물
     streakPaid: {}, // { 'YYYY-MM-DD': 그날 받은 연속 기록 코인 } (logic/quest.js)
     bossWins: {}, // { 주 월요일: 시각 } — 이번 주 보스 보상 받은 주
+    questStart: null, // 보스·연속 기록을 처음 본 날 (첫 주 보스는 이날부터 센다)
+    bossSeen: null, // 보스 설명 창을 보여 준 주 (주마다 한 번)
+    requireApproval: true, // 할 일을 다 하면 엄마 검사(비밀번호)를 통과해야 ⭐ 를 준다
+    approvalStart: null, // 엄마 검사를 시작한 날
     coins: 0,
     coinDays: {}, // { 'YYYY-MM-DD': 그날 게임으로 모은 코인 }
     owned: [], // 상점에서 산 것 (무료 기본 장비는 빼고)

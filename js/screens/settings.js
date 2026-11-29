@@ -288,7 +288,8 @@ export default function settings(root, ctx, args) {
     return `<section class="set-sec">
       <h2>스티커판 <small>판마다 ${PER_WISH}개를 모으면 소원권 1장 · 이준이가 스티커판에서 직접 소원을 적어요</small></h2>
       <ul class="set-list">${BOARDS.map(boardRow).join('')}</ul>
-      <p class="help">⭐ 할 일 판: 할 일을 다 하면 자동 · 🏅 보너스 판: 보너스 게임을 이기면 하루 1개 자동 · 💖 엄마아빠 선물 판: 칭찬할 일이 있을 때 여기서 주세요.</p>
+      <label class="check-line"><input type="checkbox" data-act="approvalToggle" ${s.requireApproval !== false ? 'checked' : ''}> 할 일을 다 하면 <b>엄마 검사</b>(비밀번호)를 통과해야 ⭐ 별을 줘요</label>
+      <p class="help">⭐ 할 일 판: 할 일을 다 하고 엄마 검사를 통과하면 (검사를 끄면 다 하면 바로) · 🏅 보너스 판: 보너스 게임을 이기면 하루 1개 자동 · 💖 엄마아빠 선물 판: 칭찬할 일이 있을 때 여기서 주세요.</p>
       <div class="btn-row"><button class="btn danger" data-act="stkReset">스티커 초기화 (3판 모두 0개로)</button></div>
     </section>
     <section class="set-sec">
@@ -784,6 +785,8 @@ export default function settings(root, ctx, args) {
       });
     } else if (t.dataset.act === 'useDefaults') {
       store.update((s) => (s.english.useDefaults = t.checked));
+    } else if (t.dataset.act === 'approvalToggle') {
+      store.update((s) => (s.requireApproval = t.checked));
     } else if (t.dataset.act === 'soundToggle') {
       store.update((s) => (s.sound = t.checked));
     } else if (t.name === 'charMode') {

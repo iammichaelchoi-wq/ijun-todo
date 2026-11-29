@@ -93,3 +93,22 @@ test('이번 주 보스: 월요일 시작, 할 일 1개=1, 다 하면 +2, 쓰러
   assert.equal(s.coins, 0);
   assert.equal(s.items.length, 0);
 });
+
+test('처음 시작한 주는 시작한 날부터만 센다 (일요일에 시작하면 그날 할 일로 이길 수 있게)', () => {
+  const s = defaultState();
+  const sun = addDays(MON, 6);
+  s.questStart = sun;
+  let b = bossOf(s, sun);
+  assert.equal(b.hp, 5); // 6개 × 0.85 = 5
+  assert.equal(b.firstWeek, true);
+  assert.equal(b.todayLeft, 6);
+  assert.equal(b.todayGain, 8);
+  s.checks[MON] = { r1: 1 }; // 시작 전 날은 안 셈
+  assert.equal(bossOf(s, sun).dmg, 0);
+  doneOn(s, sun);
+  b = bossOf(s, sun);
+  assert.equal(b.defeated, true);
+  assert.equal(b.todayGain, 0);
+  // 다음 주는 월요일부터 전부
+  assert.equal(bossOf(s, addDays(MON, 7)).hp, 36);
+});

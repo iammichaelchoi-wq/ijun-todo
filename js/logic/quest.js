@@ -75,6 +75,7 @@ export function revokeStreak(state, today) {
 // ───── ⚔ 이번 주 보스 (월~일) ─────
 // 체력 = 이번 주 할 일 개수 × 0.85. 할 일 1개 = 공격 1, 하루를 다 하면 필살 +2.
 // 일요일까지 쓰러뜨리면 코인 + 👑 왕관. 못 쓰러뜨리면 다음 주 새 보스.
+// 처음 시작한 주(state.questStart 가 주 중간)는 시작한 날부터만 센다 — 지난 요일 몫까지 체력에 넣으면 못 이긴다.
 export const BOSS_RATE = 0.85;
 export const ALL_DONE_BONUS = 2;
 export const BOSS_COINS = 50;
@@ -97,11 +98,16 @@ export function weekStart(key) {
 /** 이번 주 보스 상태 */
 export function bossOf(state, today) {
   const start = weekStart(today);
+  const from = state.questStart && state.questStart > start ? state.questStart : start;
   let total = 0;
   let dmg = 0;
   const days = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(start, i);
+    if (d < from) {
+      days.push({ date: d, hit: 0, bonus: 0, total: 0, before: true });
+      continue;
+    }
     const tasks = tasksFor(state, d);
     total += tasks.length;
     let hit = 0;
@@ -118,7 +124,12 @@ export function bossOf(state, today) {
   const weekNo = Math.floor(Date.UTC(+start.slice(0, 4), +start.slice(5, 7) - 1, +start.slice(8)) / (7 * 86400000));
   const look = BOSSES[((weekNo % BOSSES.length) + BOSSES.length) % BOSSES.length];
   const left = Math.max(0, hp - dmg);
-  return { week: start, ...look, hp, dmg: Math.min(dmg, hp), left, defeated: left === 0, won: Boolean(state.bossWins?.[start]), days, daysLeft: 7 - ((weekday(today) + 6) % 7) };
+  // 오늘 남은 할 일을 다 하면 얼마나 깎이는지 (안내용)
+  const tt = tasksFor(state, today);
+  const tc = checksFor(state, today);
+  const todayLeft = tt.filter((t) => !tc[t.id]).length;
+  const todayGain = todayLeft + (todayLeft > 0 && tt.length > 0 && !state.days?.[today]?.todo ? ALL_DONE_BONUS : 0);
+  return { week: start, ...look, hp, dmg: Math.min(dmg, hp), left, defeated: left === 0, won: Boolean(state.bossWins?.[start]), days, daysLeft: 7 - ((weekday(today) + 6) % 7), todayLeft, todayGain, firstWeek: from > start };
 }
 
 /** 쓰러뜨렸으면 보상 (주에 한 번). @returns 보상 줬으면 true */
