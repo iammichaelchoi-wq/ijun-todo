@@ -19,6 +19,7 @@ export const ITEMS = {
   medal: { icon: '🥇', name: '금메달' },
   flag: { icon: '🏁', name: '결승 깃발' },
   engine: { icon: '⚙️', name: '터보 엔진' },
+  crown: { icon: '👑', name: '보스 왕관' }, // 이번 주 보스를 쓰러뜨리면 (logic/quest.js)
 };
 // 칼·방패가 더 자주 나온다
 const MONSTER_DROPS = ['sword', 'sword', 'shield', 'shield', 'bow', 'wand', 'boots', 'gem'];

@@ -11,6 +11,7 @@ import { celebrate } from '../ui/celebrate.js';
 import { pinPad, resetPin, FORGOT } from '../ui/pinpad.js';
 import { unlockSettings } from './settings.js';
 import { earnTodoCoins, revokeTodoCoins, DEFAULT_SHOP } from '../logic/shop.js';
+import { streakInfo, payStreak, revokeStreak, nextMilestone, streakCoinsFor, bossOf, payBoss, revokeBoss, BOSS_COINS, ALL_DONE_BONUS, MAX_SHIELDS } from '../logic/quest.js';
 
 const CHEERS_START = ['오늘 할 일을 시작해 볼까?', '이준아, 오늘도 화이팅!', '하나씩 해 보자!'];
 const CHEERS_MID = ['벌써 {n}개! 멋져!', '잘하고 있어!', '조금만 더 힘내!', '대단해, 계속 가 보자!'];
@@ -48,6 +49,52 @@ export default function home(root, ctx) {
       ${undo ? `<button class="task-undo" data-act="undo" data-id="${esc(t.id)}">되돌리기 <b data-undo-at="${at}"></b></button>` : ''}
       <span class="task-check">${at ? '✔' : ''}</span>
     </div>`;
+  }
+
+  function streakText(si) {
+    if (si.todayDone) return `<b>${si.count}</b>일 연속!`;
+    if (si.count === 0) return '오늘 다 하면 <b>1</b>일째!';
+    return `<b>${si.count}</b>일 연속 · 오늘 하면 ${si.count + 1}일!`;
+  }
+  function questHTML(s) {
+    const si = streakInfo(s, k);
+    const b = bossOf(s, k);
+    const pct = Math.round((b.left / b.hp) * 100);
+    return `<div class="quest-row">
+      <button class="streak-chip ${si.todayDone ? 'lit' : ''}" data-act="streak" aria-label="연속 기록">
+        <span class="fl">🔥</span><span class="st-txt">${streakText(si)}</span>
+        <span class="shields">${'🛡'.repeat(si.shields)}${'<i>🛡</i>'.repeat(MAX_SHIELDS - si.shields)}</span>
+      </button>
+      <button class="boss-card ${b.defeated ? 'down' : ''}" data-act="boss" aria-label="이번 주 보스">
+        <span class="boss-face">${b.defeated ? '👑' : b.emoji}</span>
+        <span class="boss-info">
+          <span class="boss-name">${b.defeated ? '보스를 물리쳤어!' : `이번 주 보스 · ${esc(b.name)}`}<small>${b.defeated ? '다음 주 월요일에 새 보스' : b.daysLeft === 1 ? '오늘까지!' : `${b.daysLeft}일 남음`}</small></span>
+          <span class="boss-hp"><i style="width:${pct}%"></i><b>${b.left} / ${b.hp}</b></span>
+        </span>
+      </button>
+    </div>`;
+  }
+  async function bossCelebrate(boss) {
+    await celebrate({
+      title: '이번 주 보스를 물리쳤다!',
+      sub: `${boss.name}을(를) 쓰러뜨렸어! 할 일로 이긴 진짜 용사!`,
+      rewards: [`<span class="rw-icon">👑</span> 보스 왕관 획득! (가방에 있어)`, `<span class="rw-icon">🪙</span> 코인 +${BOSS_COINS}`],
+      buttons: [{ label: '야호!', value: 'ok', cls: 'primary' }],
+    });
+    paint();
+  }
+  // 체크하면 보스 카드가 흔들리고 «-n» 이 뜬다
+  function hitBoss(n) {
+    const card = root.querySelector('.boss-card');
+    if (!card || n <= 0) return;
+    card.classList.remove('hit');
+    void card.offsetWidth;
+    card.classList.add('hit');
+    const pop = document.createElement('b');
+    pop.className = 'boss-pop';
+    pop.textContent = n > 1 ? `-${n} 필살!` : `-${n}`;
+    card.appendChild(pop);
+    setTimeout(() => pop.remove(), 1100);
   }
 
   function paint() {
@@ -99,6 +146,7 @@ export default function home(root, ctx) {
           <button class="icon-btn" data-act="sound" aria-label="효과음 켜기/끄기">${s.sound ? '🔊' : '🔇'}</button>
           <button class="icon-btn lock" data-hold="lock" data-act="lock" aria-label="부모 설정 (길게 누르기)">🔒<i class="hold-ring"></i></button>
         </header>
+        ${view === k ? questHTML(s) : ''}
         ${view !== k ? `<div class="day-note">${view < k ? `${dayWord || md} 기록이에요. 체크는 오늘만 할 수 있어요.` : `${dayWord || md} 할 일 미리 보기예요. 체크는 그날 할 수 있어요.`} <button class="mini" data-act="day" data-d="0">오늘로 돌아가기</button></div>` : ''}
         <div class="tasks ${tasks.length > 6 ? 'many' : ''} ${view !== k ? 'preview' : ''}">
           ${tasks.length ? tasks.map((t) => cardHTML(t, checks, now)).join('') : '<div class="empty">오늘은 할 일이 없어요 🎉<br><small>엄마 아빠가 «✏️ 할 일 바꾸기»에서 넣어 줄 거예요</small></div>'}
@@ -125,24 +173,42 @@ export default function home(root, ctx) {
 
   async function doCheck(id) {
     const now = Date.now();
+    const bossBeforeLeft = bossOf(store.get(), k).left;
     const changed = store.update((s) => check(s, k, id, now));
     if (!changed) return;
     sound.play('check');
     const s = store.get();
     let gotSticker = false;
     let newWish = false;
+    let streak = null;
     if (isAllDone(s, k)) {
       const before = wishProgress(s, 'todo').earned;
       gotSticker = store.update((st) => awardTodo(st, k, now) && earnTodoCoins(st) > 0);
       newWish = wishProgress(store.get(), 'todo').earned > before;
+      if (gotSticker) streak = store.update((st) => payStreak(st, k));
     }
+    const bossWon = store.update((st) => payBoss(st, k, now));
+    const boss = bossOf(store.get(), k);
     paint();
+    hitBoss(bossBeforeLeft - boss.left);
     const card = root.querySelector(`.task[data-id="${CSS.escape(id)}"]`);
     card?.classList.add('just');
     setMood(root.querySelector('.buddy'), 'happy');
+    if (bossWon) {
+      await new Promise((r) => setTimeout(r, 700));
+      await bossCelebrate(boss);
+    }
     if (gotSticker) {
       await new Promise((r) => setTimeout(r, 450));
       const rewards = ['<span class="rw-icon">⭐</span> 할 일 판에 스티커 1개!', `<span class="rw-icon">🪙</span> 코인 +${{ ...DEFAULT_SHOP, ...s.shop }.perTodo}`];
+      if (streak) {
+        rewards.push(
+          streak.coins
+            ? `<span class="rw-icon">🔥</span> ${streak.count}일 연속! 코인 +${streak.coins} 더!`
+            : `<span class="rw-icon">🔥</span> ${streak.count}일 연속! ${nextMilestone(streak.count)}일이 되면 코인 +${streakCoinsFor(nextMilestone(streak.count))}`,
+        );
+      }
+      if (!bossWon && !boss.defeated) rewards.push(`<span class="rw-icon">⚔</span> 필살 공격! 보스 체력 ${boss.left} 남았어`);
       if (newWish) rewards.push('<span class="rw-icon">🎟</span> 할 일 판 5개 완성! 스티커판에서 소원을 적어 봐!');
       const st = todayStatus(store.get(), k);
       const v = await celebrate({
@@ -166,7 +232,11 @@ export default function home(root, ctx) {
     const now = Date.now();
     const ok = store.update((s) => {
       const r = uncheck(s, k, id, now, { parent: true });
-      if (r && revokeTodo(s, k, now, { anytime: true })) revokeTodoCoins(s);
+      if (r && revokeTodo(s, k, now, { anytime: true })) {
+        revokeTodoCoins(s);
+        revokeStreak(s, k);
+      }
+      if (r) revokeBoss(s, k);
       return r;
     });
     if (ok) {
@@ -182,7 +252,7 @@ export default function home(root, ctx) {
     const loseSticker = todayStatus(s, k).todo;
     sound.play('tap');
     const ok = await confirmBox(
-      `«${esc(t.title)}» 체크를 취소할까?<br><small>잘못 눌렀을 때만 취소해요.${loseSticker ? '<br>오늘 받은 ⭐ 스티커와 코인도 같이 빠지고, 다시 다 하면 다시 받아요.' : ''}</small>`,
+      `«${esc(t.title)}» 체크를 취소할까?<br><small>잘못 눌렀을 때만 취소해요. 보스 공격도 같이 취소돼요.${loseSticker ? '<br>오늘 받은 ⭐ 스티커와 코인도 같이 빠지고, 다시 다 하면 다시 받아요.' : ''}</small>`,
       '↩ 체크 취소',
       false,
       '그대로 두기',
@@ -283,6 +353,42 @@ export default function home(root, ctx) {
       doCheck(id);
     },
     undo: (b) => doUndo(b.dataset.id),
+    streak() {
+      sound.play('tap');
+      const si = streakInfo(store.get(), k);
+      const m = nextMilestone(si.count);
+      celebrate({
+        title: `🔥 ${si.count}일 연속`,
+        sub: '할 일을 다 한 날이 이어지면 불꽃이 커져요!',
+        mood: 'cheer',
+        rewards: [
+          `<span class="rw-icon">🎯</span> ${m}일이 되면 코인 +${streakCoinsFor(m)}`,
+          `<span class="rw-icon">🛡</span> 방패 ${si.shields}개 — 하루 빠뜨려도 방패가 막아 줘요 (7일마다 1개, 최대 ${MAX_SHIELDS}개)`,
+          `<span class="rw-icon">🏆</span> 최고 기록 ${si.best}일`,
+        ],
+        buttons: [{ label: '알겠어!', value: 'ok', cls: 'primary' }],
+        quiet: true,
+      });
+    },
+    boss() {
+      sound.play('tap');
+      const b = bossOf(store.get(), k);
+      const W = ['월', '화', '수', '목', '금', '토', '일'];
+      const row = b.days
+        .map((d, i) => `<span class="bd ${d.date === k ? 'today' : ''}"><small>${W[i]}</small>${d.date > k ? '·' : d.hit + d.bonus ? `⚔${d.hit + d.bonus}` : '-'}</span>`)
+        .join('');
+      celebrate({
+        title: b.defeated ? '👑 이번 주 보스 물리침!' : `${b.emoji} ${b.name}`,
+        sub: b.defeated ? '다음 주 월요일에 새 보스가 나타나요' : `체력 ${b.left} / ${b.hp} · 일요일까지 쓰러뜨리면 👑 왕관 + 코인 ${BOSS_COINS}`,
+        mood: 'cheer',
+        rewards: [
+          `<span class="rw-icon">⚔</span> 할 일 1개 = 공격 1번, 하루를 다 하면 필살 +${ALL_DONE_BONUS}`,
+          `<span class="boss-days">${row}</span>`,
+        ],
+        buttons: [{ label: '싸우러 가자!', value: 'ok', cls: 'primary' }],
+        quiet: true,
+      });
+    },
     async timer(b) {
       const t = tasksFor(store.get(), k).find((x) => x.id === b.dataset.id);
       if (!t) return;
@@ -322,8 +428,15 @@ export default function home(root, ctx) {
     },
   });
 
+  // 할 일을 바꿔서(예: 부모가 이번 주 할 일을 줄임) 체크 없이 보스 체력이 0이 됐거나 다시 생겼을 때도 맞춰 준다
+  const lateWin = store.update((st) => {
+    revokeBoss(st, k);
+    return payBoss(st, k, Date.now());
+  });
   paint();
+  let lateT = lateWin ? setTimeout(() => bossCelebrate(bossOf(store.get(), k)), 500) : null;
   return () => {
+    clearTimeout(lateT);
     off();
     clearTimeout(undoTimer);
     clearTimeout(holdT);

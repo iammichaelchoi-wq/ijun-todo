@@ -825,3 +825,38 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 .play-battle .question { flex: 1; }
 @media (max-width: 900px) and (orientation: portrait) { .scene.bt-stage { height: 38vh; } }
 @media (max-height: 700px) and (orientation: landscape) { .scene.bt-stage { height: 40vh; min-height: 200px; } }
+
+/* ── 🔥 연속 기록 · ⚔ 이번 주 보스 (홈) ── */
+.quest-row { display: flex; gap: 14px; align-items: stretch; }
+.streak-chip, .boss-card { border: 0; font: inherit; cursor: pointer; border-radius: var(--radius); box-shadow: var(--shadow); display: flex; align-items: center; gap: 10px; padding: 10px 16px; text-align: left; position: relative; }
+.streak-chip { background: #fff; color: #6d4c41; flex: 0 0 auto; max-width: 42%; }
+.streak-chip .fl { font-size: 2rem; filter: grayscale(.6) opacity(.7); }
+.streak-chip.lit { background: linear-gradient(135deg, #ff9a3c, #ff5e3a); color: #fff; }
+.streak-chip.lit .fl { filter: none; animation: flicker 1.2s ease-in-out infinite; }
+.streak-chip .st-txt { font-size: 1.05rem; font-weight: 800; line-height: 1.25; }
+.streak-chip .st-txt b { font-size: 1.5rem; }
+.streak-chip .shields { font-size: 1.1rem; white-space: nowrap; }
+.streak-chip .shields i { font-style: normal; filter: grayscale(1) opacity(.35); }
+@keyframes flicker { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.15) rotate(3deg); } }
+.boss-card { flex: 1; min-width: 0; background: linear-gradient(135deg, #3b2667, #6a2c70); color: #fff; }
+.boss-card.down { background: linear-gradient(135deg, #f6c445, #e08e0b); }
+.boss-face { font-size: 2.6rem; line-height: 1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+.boss-card:not(.down) .boss-face { animation: bossIdle 2.4s ease-in-out infinite; }
+@keyframes bossIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px) scale(1.04); } }
+.boss-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.boss-name { font-weight: 900; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boss-name small { font-weight: 700; opacity: .8; margin-left: 8px; font-size: .85rem; }
+.boss-hp { position: relative; height: 18px; border-radius: 9px; background: rgba(0,0,0,.35); overflow: hidden; }
+.boss-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff5a5f, #ff8a65); border-radius: 9px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.boss-hp b { position: relative; display: block; text-align: center; font-size: .8rem; line-height: 18px; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.boss-card.hit .boss-face { animation: bossHit .5s ease-out; }
+.boss-card.hit { animation: cardShake .4s ease-out; }
+@keyframes bossHit { 0% { transform: scale(1); filter: brightness(3); } 30% { transform: scale(.8) rotate(-12deg); } 100% { transform: scale(1); } }
+@keyframes cardShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+.boss-pop { position: absolute; left: 48px; top: -6px; font-size: 1.6rem; font-weight: 900; color: #fff176; text-shadow: 0 2px 0 #b71c1c, 0 0 8px rgba(0,0,0,.5); pointer-events: none; animation: bossPop 1.1s ease-out forwards; }
+@keyframes bossPop { 0% { transform: translateY(10px) scale(.5); opacity: 0; } 20% { transform: translateY(0) scale(1.2); opacity: 1; } 100% { transform: translateY(-34px) scale(1); opacity: 0; } }
+.boss-days { display: flex; gap: 6px; justify-content: center; width: 100%; }
+.boss-days .bd { display: flex; flex-direction: column; align-items: center; min-width: 40px; padding: 4px 2px; border-radius: 10px; background: rgba(0,0,0,.05); font-weight: 800; }
+.boss-days .bd.today { outline: 3px solid #ff9a3c; }
+.boss-days .bd small { font-size: .75rem; opacity: .7; }
+@media (max-width: 900px) and (orientation: portrait) { .streak-chip { max-width: 46%; padding: 8px 12px; } .streak-chip .st-txt { font-size: .95rem; } }

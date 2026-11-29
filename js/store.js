@@ -40,6 +40,8 @@ export function defaultState() {
     stickers: [], // {date, kind:'todo'|'bonus'|'gift'(옛 'manual'), at} — 판 3개 (logic/stickers.js)
     wishes: [], // {id, board, text, date, done} — 이준이가 적은 소원, done=들어준 날
     items: [], // {id, kind, date} — 게임에서 얻은 보물
+    streakPaid: {}, // { 'YYYY-MM-DD': 그날 받은 연속 기록 코인 } (logic/quest.js)
+    bossWins: {}, // { 주 월요일: 시각 } — 이번 주 보스 보상 받은 주
     coins: 0,
     coinDays: {}, // { 'YYYY-MM-DD': 그날 게임으로 모은 코인 }
     owned: [], // 상점에서 산 것 (무료 기본 장비는 빼고)
