@@ -1079,3 +1079,10 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 .vb-main small { color: #667085; font-weight: 700; }
 .vb-play { min-height: 44px; min-width: 96px; border: 1px solid #d0d5dd; border-radius: 999px; background: #fff; font: inherit; font-weight: 800; color: var(--ink2); }
 .vb-play.on { background: #344054; color: #fff; border-color: #344054; }
+
+/* 🎙 녹음 창 단순화 (v28): 길이 고르기 없이 시작·일시중지·다시하기 */
+.vd-time { display: block; font-size: 3.6rem; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; margin: 10px 0 16px; }
+.vd-rec.paused .vd-time { opacity: .45; }
+.vd-rec.paused .vd-live { color: #475467; }
+.vd-rec.paused .vd-live i { background: #98a2b3; animation: none; }
+.vd-ctrl { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }

@@ -11,7 +11,7 @@ import { PRESETS, ICONS } from '../data/icons.js';
 import { esc, delegate, modal, confirmBox, toast, dayName, download, koreanDate } from '../ui/dom.js';
 import { choosePin } from '../ui/pinpad.js';
 import { bioSupported, bioRegister, bioVerify } from '../ui/bio.js';
-import { RECORD_OPTS, recordLabel, listClips, deleteClip, clearClips, kindOf, secLabel } from '../ui/voice.js';
+import { listClips, deleteClip, clearClips, kindOf, secLabel } from '../ui/voice.js';
 import { clockText } from '../logic/clock.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
 import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
@@ -49,7 +49,7 @@ export default function settings(root, ctx, args) {
   // ───────── 할 일 ─────────
   const daysText = (d) => (!d || d.length === 7 || d.length === 0 ? '매일' : d.slice().sort().map(dayName).join('·'));
   const bookText = (t) => (t.pages ? ` · 📖 하루 ${pageInt(t.pages.per)}쪽 · 다음 P${pageInt(t.pages.next)}` : '');
-  const timerText = (t) => (t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : '') + (t.record ? ` · 🎙 녹음 ${recordLabel(t.record)}` : '');
+  const timerText = (t) => (t.timer ? ` · ⏱ ${timerLabel(t.timer)}${t.reps > 1 ? ` ×${t.reps}` : ''}` : '') + (t.record ? ' · 🎙 녹음' : '');
   const dayLabel = (d) => (d === k ? '오늘' : d === addDays(k, 1) ? '내일' : `${+d.slice(5, 7)}/${+d.slice(8)}`);
 
   function tasksTab() {
@@ -167,8 +167,8 @@ export default function settings(root, ctx, args) {
          <label>횟수 <select name="reps">${[1, 2, 3].map((v) => `<option value="${v}" ${v === (t.reps || 1) ? 'selected' : ''}>${v}번</option>`).join('')}</select></label>
          <label>이름(쉼표로) <input name="repNames" value="${esc(t.repNames || '')}" placeholder="예: 왼발,오른발"></label>
        </div>
-       <label class="fld">🎙 녹음 <select name="record"><option value="0">없음</option>${RECORD_OPTS.map((v) => `<option value="${v}" ${v === (t.record || 0) ? 'selected' : ''}>${recordLabel(v)}까지 (말하는 일기)</option>`).join('')}</select>
-         <small class="hint">켜면 이 할 일을 누를 때 녹음 창이 떠요. 아이가 30초~1분 중에 골라 녹음하고, 다 하면 체크돼요.</small></label>
+       <label class="fld">🎙 녹음 <select name="record"><option value="0">없음</option><option value="1" ${t.record ? 'selected' : ''}>켜기 (말하는 일기)</option></select>
+         <small class="hint">켜면 이 할 일을 누를 때 녹음 창이 떠요. 녹음 시작 → 일시중지·다시하기 → 다 하면 체크돼요.</small></label>
        <div class="fld only-routine book-fld">
          <label class="chk"><input type="checkbox" name="pagesOn" ${t.pages ? 'checked' : ''}> 📖 쪽수 표시 <small>문제집처럼 매일 이어서 풀 때 (예: P30~P33)</small></label>
          <div class="row2 book-nums">

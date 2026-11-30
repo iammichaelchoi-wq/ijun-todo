@@ -1,6 +1,6 @@
 // 🎙 말하는 일기 — 녹음해서 태블릿 안(IndexedDB)에만 저장한다 (인터넷에 올라가지 않음)
-// 할 일에 record(초)가 있으면 그 할 일을 누를 때 이 창이 뜬다. 30초·45초·1분 중에 고르고 녹음 → 들어 보기 → 끝.
-// 홈 «🎙 녹음»: 할 일과 상관없이 책 읽기·일기·자유 중에 골라 녹음 (1·3·5분). «🎧 녹음함»에서 날짜·시간별로 다시 듣는다.
+// 할 일에 record 가 켜져 있으면 그 할 일을 누를 때 이 창이 뜬다. 녹음 시작 → 일시중지/다시하기 → 들어 보기 → 끝.
+// 홈 «🎙 녹음»: 할 일과 상관없이 책 읽기·일기·자유 중에 골라 녹음 (길이 제한 없이, 최대 10분). «🎧 녹음함»에서 날짜·시간별로 다시 듣는다.
 
 import { el, esc, koreanDate } from './dom.js';
 import * as sound from './sound.js';
@@ -9,10 +9,8 @@ import { dateKey, addDays } from '../logic/day.js';
 
 const DB = 'ijun-todo-voice';
 const STORE = 'clips';
-export const RECORD_OPTS = [30, 45, 60];
-export const recordLabel = (s) => (s >= 60 ? `${s / 60}분` : `${s}초`);
 const MIN_SEC = 3;
-export const FREE_OPTS = [60, 180, 300];
+const MAX_SEC = 600; // 10분이면 저절로 멈춤 (저장 공간 보호)
 export const KINDS = [
   { id: 'book', icon: '📖', name: '책 읽기', ask: '무슨 책이야? 제목을 먼저 말하고 소리 내서 읽어 봐!' },
   { id: 'diary', icon: '🎨', name: '일기', ask: '오늘 뭐 했어? 제일 재밌었던 건? 내일 하고 싶은 건?' },
@@ -104,18 +102,19 @@ function pickType() {
 
 /**
  * 녹음 창. 저장하면 true, 닫으면 false
- * @param task {id, title, icon, record}
+ * 길이는 고르지 않는다: 녹음 시작 → (일시중지·계속) → 다 했어 → 들어 보기. 언제든 «다시하기». 최대 10분이면 저절로 멈춤.
+ * @param task {id, title, icon}
  */
 export function recordDiary(task, date, { free = false } = {}) {
   return new Promise((resolve) => {
-    const opts = free ? FREE_OPTS : RECORD_OPTS;
-    let limit = free ? 180 : RECORD_OPTS.includes(task.record) ? task.record : 60;
     let kind = free ? task.kind || 'book' : 'diary';
     const kindInfo = () => KINDS.find((x) => x.id === kind);
     let stream = null;
     let rec = null;
     let chunks = [];
-    let startAt = 0;
+    let elapsed = 0; // 지금까지 녹음한 시간(ms, 쉬는 시간 빼고)
+    let runFrom = 0; // 녹음 중이면 마지막으로 시작/계속한 시각
+    let discard = false;
     let dur = 0;
     let iv = null;
     let blob = null;
@@ -126,21 +125,22 @@ export function recordDiary(task, date, { free = false } = {}) {
       <div class="vd-step vd-pick">
         ${free ? `<div class="vd-kinds">${KINDS.map((x) => `<button class="vd-kind ${x.id === kind ? 'on' : ''}" data-kind="${x.id}"><span>${x.icon}</span>${x.name}</button>`).join('')}</div>` : ''}
         <p class="vd-ask">${esc(kindInfo().ask)}</p>
-        <div class="vd-len">얼마나 말할까?
-          <div class="seg">${opts.map((s) => `<button class="mini ${s === limit ? 'on' : ''}" data-len="${s}">${recordLabel(s)}</button>`).join('')}</div>
-        </div>
         <button class="vd-mic" data-a="rec" aria-label="녹음 시작"><span>🎙</span>녹음 시작</button>
       </div>
       <div class="vd-step vd-rec" hidden>
-        <div class="vd-live"><i></i> 녹음 중</div>
-        <div class="kt-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg"/></svg><b>0</b></div>
-        <button class="btn primary big" data-a="stop">✋ 다 말했어</button>
+        <div class="vd-live"><i></i> <span>녹음 중</span></div>
+        <b class="vd-time">0:00</b>
+        <div class="vd-ctrl">
+          <button class="btn big" data-a="pause">⏸ 일시중지</button>
+          <button class="btn big" data-a="redo">↺ 다시하기</button>
+          <button class="btn primary big" data-a="stop">✔ 다 했어</button>
+        </div>
       </div>
       <div class="vd-step vd-done" hidden>
         <p class="vd-ask">잘 녹음됐는지 들어 봐!</p>
         <audio controls></audio>
         <div class="modal-btns">
-          <button class="btn" data-a="again">↺ 다시 녹음</button>
+          <button class="btn" data-a="again">↺ 다시하기</button>
           <button class="btn primary big" data-a="save">✔ 이걸로 끝!</button>
         </div>
       </div>
@@ -148,27 +148,31 @@ export function recordDiary(task, date, { free = false } = {}) {
       <div class="modal-btns vd-close"><button class="btn" data-a="close">닫기</button></div>
     </div></div>`);
     document.body.append(m);
-    const ring = m.querySelector('.ring-fg');
-    const C = 2 * Math.PI * 52;
-    ring.style.strokeDasharray = C;
     const step = (name) => m.querySelectorAll('.vd-step').forEach((x) => (x.hidden = !x.classList.contains(`vd-${name}`)));
     const err = (msg) => {
       const e = m.querySelector('.vd-err');
       e.textContent = msg;
       e.hidden = !msg;
     };
+    const now = () => elapsed + (runFrom ? Date.now() - runFrom : 0);
     const release = () => {
       clearInterval(iv);
       stream?.getTracks().forEach((t) => t.stop());
       stream = null;
     };
     const finish = (v) => {
-      release();
+      discard = true;
       if (rec && rec.state !== 'inactive') rec.stop();
+      release();
       if (url) URL.revokeObjectURL(url);
       sound.refreshMusic();
       m.remove();
       resolve(v);
+    };
+    const setPaused = (p) => {
+      m.querySelector('.vd-rec').classList.toggle('paused', p);
+      m.querySelector('.vd-live span').textContent = p ? '잠깐 쉬는 중' : '녹음 중';
+      m.querySelector('[data-a=pause]').textContent = p ? '▶ 계속하기' : '⏸ 일시중지';
     };
 
     async function begin() {
@@ -177,41 +181,70 @@ export function recordDiary(task, date, { free = false } = {}) {
         err('이 기기에서는 녹음을 할 수 없어요');
         return;
       }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      } catch {
-        err('마이크를 쓸 수 없어요. 엄마 아빠에게 «마이크 허용»을 부탁해 줘!');
-        return;
+      if (!stream) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        } catch {
+          err('마이크를 쓸 수 없어요. 엄마 아빠에게 «마이크 허용»을 부탁해 줘!');
+          return;
+        }
       }
       sound.pauseMusic();
       const type = pickType();
-      rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      rec = r;
       chunks = [];
-      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      rec.onstop = () => {
-        dur = Math.min(limit, Math.round((Date.now() - startAt) / 1000));
+      discard = false;
+      r.ondataavailable = (e) => e.data.size && r === rec && chunks.push(e.data);
+      r.onstop = () => {
+        if (r !== rec || discard) return;
+        dur = Math.min(MAX_SEC, Math.round(now() / 1000));
+        runFrom = 0;
         release();
-        blob = new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' });
+        blob = new Blob(chunks, { type: r.mimeType || type || 'audio/webm' });
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(blob);
         m.querySelector('audio').src = url;
         step('done');
       };
-      rec.start(1000);
-      startAt = Date.now();
+      r.start(1000);
+      elapsed = 0;
+      runFrom = Date.now();
+      setPaused(false);
       step('rec');
+      clearInterval(iv);
       const paint = () => {
-        const sec = (Date.now() - startAt) / 1000;
-        m.querySelector('.kt-ring b').textContent = Math.max(0, Math.ceil(limit - sec));
-        ring.style.strokeDashoffset = C * Math.min(1, sec / limit);
-        if (sec >= limit) stopRec();
+        const sec = Math.floor(now() / 1000);
+        m.querySelector('.vd-time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        if (sec >= MAX_SEC) stopRec(true);
       };
       paint();
-      iv = setInterval(paint, 200);
+      iv = setInterval(paint, 250);
     }
-    function stopRec() {
+    function togglePause() {
+      if (!rec) return;
+      if (rec.state === 'recording') {
+        rec.pause();
+        elapsed = now();
+        runFrom = 0;
+        setPaused(true);
+      } else if (rec.state === 'paused') {
+        rec.resume();
+        runFrom = Date.now();
+        setPaused(false);
+      }
+      sound.play('tap');
+    }
+    function redo() {
+      // 지금 녹음은 버리고 바로 처음부터
+      discard = true;
+      if (rec && rec.state !== 'inactive') rec.stop();
+      sound.play('tap');
+      begin();
+    }
+    function stopRec(auto = false) {
       if (!rec || rec.state === 'inactive') return;
-      if ((Date.now() - startAt) / 1000 < MIN_SEC) {
+      if (!auto && now() / 1000 < MIN_SEC) {
         sound.play('wrong');
         return;
       }
@@ -242,19 +275,14 @@ export function recordDiary(task, date, { free = false } = {}) {
         sound.play('tap');
         return;
       }
-      const len = e.target.closest('[data-len]');
-      if (len) {
-        limit = +len.dataset.len;
-        m.querySelectorAll('[data-len]').forEach((b) => b.classList.toggle('on', b === len));
-        sound.play('tap');
-        return;
-      }
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'rec') begin();
+      if (a === 'pause') togglePause();
+      if (a === 'redo') redo();
       if (a === 'stop') stopRec();
       if (a === 'again') {
         m.querySelector('audio').pause();
-        step('pick');
+        begin();
       }
       if (a === 'save') save();
       if (a === 'close') finish(false);
