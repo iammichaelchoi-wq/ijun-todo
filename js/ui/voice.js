@@ -119,6 +119,8 @@ export function recordDiary(task, date, { free = false } = {}) {
     let iv = null;
     let blob = null;
     let url = null;
+    let closed = false; // 창을 닫으면 다시는 마이크를 켜지 않는다
+    let starting = false; // 마이크 허락을 기다리는 중 (두 번 눌러도 한 번만)
 
     const m = el(`<div class="modal-back"><div class="modal vd-box">
       <h2>${esc(task.icon || '🎙')} ${esc(task.title)}</h2>
@@ -161,6 +163,7 @@ export function recordDiary(task, date, { free = false } = {}) {
       stream = null;
     };
     const finish = (v) => {
+      closed = true;
       discard = true;
       if (rec && rec.state !== 'inactive') rec.stop();
       release();
@@ -176,19 +179,30 @@ export function recordDiary(task, date, { free = false } = {}) {
     };
 
     async function begin() {
+      if (closed || starting) return;
       err('');
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
         err('이 기기에서는 녹음을 할 수 없어요');
         return;
       }
       if (!stream) {
+        starting = true;
+        let got = null;
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+          got = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
         } catch {
           err('마이크를 쓸 수 없어요. 엄마 아빠에게 «마이크 허용»을 부탁해 줘!');
           return;
+        } finally {
+          starting = false;
         }
+        if (closed || stream) {
+          // 기다리는 사이 창을 닫았거나 이미 다른 마이크가 켜져 있으면 바로 끈다
+          got.getTracks().forEach((t) => t.stop());
+          if (closed) return;
+        } else stream = got;
       }
+      if (closed) return;
       sound.pauseMusic();
       const type = pickType();
       const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
@@ -276,6 +290,7 @@ export function recordDiary(task, date, { free = false } = {}) {
         return;
       }
       const a = e.target.closest('[data-a]')?.dataset.a;
+      if (starting && a !== 'close') return;
       if (a === 'rec') begin();
       if (a === 'pause') togglePause();
       if (a === 'redo') redo();
