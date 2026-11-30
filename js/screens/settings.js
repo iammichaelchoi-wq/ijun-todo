@@ -11,7 +11,8 @@ import { PRESETS, ICONS } from '../data/icons.js';
 import { esc, delegate, modal, confirmBox, toast, dayName, download, koreanDate } from '../ui/dom.js';
 import { choosePin } from '../ui/pinpad.js';
 import { bioSupported, bioRegister, bioVerify } from '../ui/bio.js';
-import { RECORD_OPTS, recordLabel, listClips, deleteClip } from '../ui/voice.js';
+import { RECORD_OPTS, recordLabel, listClips, deleteClip, kindOf, secLabel } from '../ui/voice.js';
+import { clockText } from '../logic/clock.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
 import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
@@ -264,7 +265,7 @@ export default function settings(root, ctx, args) {
         .join('') || '<li class="muted">오늘 할 일이 없어요</li>'}</ul>
     </section>
     <section class="set-sec">
-      <h2>🎙 말하는 일기 듣기 <small>녹음은 이 태블릿 안에만 있어요 (백업 파일에는 안 들어가요)</small></h2>
+      <h2>🎙 녹음 듣기 (책 읽기·일기·자유) <small>녹음은 이 태블릿 안에만 있어요 (백업 파일에는 안 들어가요)</small></h2>
       <div id="voiceList"><p class="muted">불러오는 중…</p></div>
     </section>`;
   }
@@ -530,7 +531,7 @@ export default function settings(root, ctx, args) {
     voiceUrls = clips.map((c) => URL.createObjectURL(c.blob));
     box.innerHTML = clips.length
       ? `<ul class="set-list voice-list">${clips
-          .map((c, i) => `<li class="set-row"><span class="row-main"><b>${koreanDate(c.date)} · ${esc(c.title)}</b><small>${c.sec}초</small><audio controls preload="none" src="${voiceUrls[i]}"></audio></span><button class="mx-del" data-act="voiceDel" data-id="${esc(c.id)}" aria-label="녹음 지우기">🗑</button></li>`)
+          .map((c, i) => `<li class="set-row"><span class="row-main"><b>${kindOf(c).icon} ${koreanDate(c.date)} ${clockText(new Date(c.at))} · ${esc(c.title)}</b><small>${secLabel(c.sec)}</small><audio controls preload="none" src="${voiceUrls[i]}"></audio></span><button class="mx-del" data-act="voiceDel" data-id="${esc(c.id)}" aria-label="녹음 지우기">🗑</button></li>`)
           .join('')}</ul>`
       : '<p class="muted">아직 녹음이 없어요. 할 일에 «🎙 녹음»을 켜면 여기서 들을 수 있어요.</p>';
   }

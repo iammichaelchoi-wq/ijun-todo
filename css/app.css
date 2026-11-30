@@ -1057,3 +1057,25 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 .nt-opt small { font-weight: 800; color: #475467; }
 .nt-opt .nametag { pointer-events: none; font-size: 1.15rem; min-width: 0; }
 @media (orientation: landscape) and (min-width: 981px) { .home-side > .nametag { min-height: 42px; font-size: 1.2rem; } }
+
+/* ══════════ 🎙 자유 녹음 · 🎧 녹음함 (v26) ══════════ */
+.tool-row { display: flex; justify-content: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.tool-row .kt-btn { padding: 0 10px; }
+.vd-kinds { display: flex; justify-content: center; gap: 10px; margin: 2px 0 8px; }
+.vd-kind { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 96px; padding: 10px 12px; border: 2px solid #d0d5dd; border-radius: 16px; background: #fff; font: inherit; font-weight: 900; color: var(--ink2); }
+.vd-kind span { font-size: 2rem; line-height: 1.1; }
+.vd-kind.on { border-color: #344054; background: #f2f4f7; color: var(--ink); }
+.vb-box { width: min(620px, 94vw); max-height: 88dvh; display: flex; flex-direction: column; }
+.vb-box h2 { text-align: center; margin: 0 0 8px; }
+.vb-filter { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.vb-filter .mini.on { background: #344054; color: #fff; border-color: #344054; }
+.vb-list { flex: 1 1 auto; min-height: 120px; overflow-y: auto; padding: 0 2px; }
+.vb-empty { text-align: center; padding: 24px 0; line-height: 1.6; }
+.vb-day { margin: 12px 0 6px; font-size: .95rem; color: #475467; border-bottom: 1px solid #eaecf0; padding-bottom: 4px; }
+.vb-row { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid #f2f4f7; }
+.vb-icon { font-size: 1.8rem; width: 40px; text-align: center; }
+.vb-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vb-main b { color: var(--ink); }
+.vb-main small { color: #667085; font-weight: 700; }
+.vb-play { min-height: 44px; min-width: 96px; border: 1px solid #d0d5dd; border-radius: 999px; background: #fff; font: inherit; font-weight: 800; color: var(--ink2); }
+.vb-play.on { background: #344054; color: #fff; border-color: #344054; }

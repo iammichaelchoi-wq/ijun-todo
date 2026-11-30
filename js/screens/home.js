@@ -8,7 +8,7 @@ import { characterHTML, setMood } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { runTimer } from '../ui/timer.js';
 import { openTimer } from '../ui/countdown.js';
-import { recordDiary, playClip } from '../ui/voice.js';
+import { recordDiary, playClip, recordFree, openVoiceBox } from '../ui/voice.js';
 import { clockText, bedtimeText } from '../logic/clock.js';
 import { NAMETAGS, nameTagInner } from '../ui/nametag.js';
 import { celebrate } from '../ui/celebrate.js';
@@ -170,7 +170,8 @@ export default function home(root, ctx) {
       <aside class="home-side">
         <button class="nametag nt-${esc(s.nameTag || 'school')}" data-act="nametag" aria-label="명찰 바꾸기">${nameTagInner(s.nameTag, s.childName || '최이준')}</button>
         <div class="clock-box">
-          <div class="clock-row"><b class="clock" data-clock>${clockText(new Date())}</b><button class="kt-btn" data-act="timerOpen" aria-label="타이머">⏱ 타이머</button></div>
+          <div class="clock-row"><b class="clock" data-clock>${clockText(new Date())}</b></div>
+          <div class="tool-row"><button class="kt-btn" data-act="timerOpen">⏱ 타이머</button><button class="kt-btn" data-act="recFree">🎙 녹음</button><button class="kt-btn" data-act="voiceBox">🎧 녹음함</button></div>
           ${s.bedtimeOn !== false ? `<div class="bedtime" data-bed>${bedtimeText(new Date(), s.bedtime || '21:00')}</div>` : ''}
         </div>
         <div class="home-date">${dayWord && view !== k ? `<small>${dayWord}</small> ` : ''}${koreanDate(view)}<button class="app-ver" data-act="ver" aria-label="새 버전 확인">${APP_VERSION} · ${+APP_DATE.slice(5, 7)}월 ${+APP_DATE.slice(8)}일 업데이트</button></div>
@@ -564,6 +565,17 @@ export default function home(root, ctx) {
     timerOpen() {
       sound.play('tap');
       openTimer();
+    },
+    async recFree() {
+      sound.play('tap');
+      if (await recordFree()) {
+        sound.play('sticker');
+        toast('🎧 녹음함에 넣었어요!');
+      }
+    },
+    voiceBox() {
+      sound.play('tap');
+      openVoiceBox();
     },
     undo: (b) => doUndo(b.dataset.id),
     inspect() {
