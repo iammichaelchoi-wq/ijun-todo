@@ -61,6 +61,7 @@ export async function getClip(date, taskId) {
   }
 }
 export const deleteClip = (id) => tx('readwrite', (s) => s.delete(id));
+export const clearClips = () => tx('readwrite', (s) => s.clear());
 
 /** 저장된 녹음 재생 (없으면 false) */
 let playing = null;

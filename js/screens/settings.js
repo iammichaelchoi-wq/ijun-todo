@@ -11,7 +11,7 @@ import { PRESETS, ICONS } from '../data/icons.js';
 import { esc, delegate, modal, confirmBox, toast, dayName, download, koreanDate } from '../ui/dom.js';
 import { choosePin } from '../ui/pinpad.js';
 import { bioSupported, bioRegister, bioVerify } from '../ui/bio.js';
-import { RECORD_OPTS, recordLabel, listClips, deleteClip, kindOf, secLabel } from '../ui/voice.js';
+import { RECORD_OPTS, recordLabel, listClips, deleteClip, clearClips, kindOf, secLabel } from '../ui/voice.js';
 import { clockText } from '../logic/clock.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
 import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
@@ -810,8 +810,14 @@ export default function settings(root, ctx, args) {
     async reset() {
       if (!(await confirmBox('정말 <b>모든 데이터</b>를 지울까요?<br>스티커·기록이 모두 사라지고 되돌릴 수 없어요.<br>먼저 백업을 내보내는 걸 추천해요.', '모두 지우기', true))) return;
       if (!(await confirmBox('마지막 확인이에요. 정말 지울까요?', '지우기', true))) return;
+      try {
+        await clearImages();
+        await clearClips(); // 녹음도 같이 지운다
+      } catch {
+        toast('그림·녹음을 다 지우지 못했어요. 다시 해 주세요');
+        return;
+      }
       localStorage.clear();
-      await clearImages();
       location.hash = '#/setup';
       location.reload();
     },
