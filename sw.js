@@ -3,7 +3,7 @@
 // → 배포하면 다음에 앱을 열 때 바로 새 버전. (예전에는 저장본을 먼저 보여 줘서 두 번 열어야 했다)
 // 배포할 때마다 VERSION 을 올리고 js/version.js 의 APP_VERSION 도 같게 맞춰 주세요.
 
-const VERSION = 'v29';
+const VERSION = 'v30';
 const CACHE = `ijun-todo-${VERSION}`;
 
 const FILES = [
@@ -44,6 +44,7 @@ const FILES = [
   'js/ui/voice.js',
   'js/ui/nametag.js',
   'js/logic/clock.js',
+  'js/logic/praise.js',
   'js/ui/game-end.js',
   'js/game/battle-scene.js',
   'js/vendor/phaser.min.js',

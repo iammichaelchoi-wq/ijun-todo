@@ -185,6 +185,43 @@ function drum(bus, t0, { freq = 120, to = 45, dur = 0.25, vol = 0.35 } = {}) {
   o.stop(t0 + dur + 0.05);
 }
 
+/** 나팔 비슷한 소리 (톱니파 두 개 + 열리는 필터) */
+function brass(bus, midi, t0, { vol = 0.1, len = 0.3 } = {}) {
+  const c = ctx;
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 2;
+  f.frequency.setValueAtTime(500, t0);
+  f.frequency.exponentialRampToValueAtTime(3200, t0 + 0.06);
+  f.frequency.exponentialRampToValueAtTime(1600, t0 + len);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.04);
+  g.gain.setValueAtTime(vol * 0.8, t0 + Math.max(0.05, len - 0.08));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + len + 0.12);
+  f.connect(g).connect(bus);
+  for (const d of [-6, 6]) {
+    const o = c.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = hz(midi);
+    o.detune.value = d;
+    o.connect(f);
+    o.start(t0);
+    o.stop(t0 + len + 0.2);
+  }
+}
+
+/** 박수 소리: 짧은 손뼉을 여러 사람이 치는 것처럼 흩뿌린다 */
+function applause(bus, t0, dur = 3) {
+  const n = Math.floor(dur * 34);
+  for (let i = 0; i < n; i++) {
+    const t = t0 + Math.pow(Math.random(), 1.4) * dur; // 처음에 많고 점점 줄어든다
+    const fade = 1 - (t - t0) / dur;
+    const f = 900 + Math.random() * 1600;
+    sweep(bus, t, { dur: 0.025 + Math.random() * 0.02, vol: (0.05 + Math.random() * 0.07) * (0.35 + 0.65 * fade), from: f, to: f * 0.7, q: 0.9 + Math.random() });
+  }
+}
+
 const hat = (bus, t0, vol = 0.05) => sweep(bus, t0, { dur: 0.05, vol, from: 7000, to: 9000, type: 'highpass', q: 0.7 });
 const snare = (bus, t0, vol = 0.12) => {
   sweep(bus, t0, { dur: 0.16, vol, from: 1800, to: 1200, q: 0.6 });
@@ -239,6 +276,31 @@ const SOUNDS = {
     [48, 55, 64, 67].forEach((m) => piano(sfxBus, m, t + 0.84, { vol: 0.09, len: 2.4 }));
     pad(sfxBus, [60, 64, 67], t + 0.84, 2.2, 0.03);
     [96, 100, 103].forEach((m, i) => bell(sfxBus, m, t + 0.9 + i * 0.1, { vol: 0.06 }));
+  },
+  // 🎉 하루 할 일 다 했을 때: 빵빠레 + 박수 (직접 만든 것)
+  cheer: (t) => {
+    const mel = [
+      [67, 0, 0.1],
+      [67, 0.13, 0.1],
+      [67, 0.26, 0.1],
+      [72, 0.4, 0.5],
+      [67, 0.95, 0.14],
+      [72, 1.12, 0.14],
+      [76, 1.29, 0.14],
+      [79, 1.46, 1.1],
+    ];
+    mel.forEach(([m, s, len]) => {
+      brass(sfxBus, m, t + s, { vol: 0.09, len });
+      brass(sfxBus, m - 12, t + s, { vol: 0.05, len });
+    });
+    [[48, 0.4], [55, 0.4], [64, 0.4], [48, 1.46], [52, 1.46], [55, 1.46], [60, 1.46]].forEach(([m, s]) => brass(sfxBus, m, t + s, { vol: 0.035, len: s > 1 ? 1.1 : 0.5 }));
+    [0.4, 1.46].forEach((s) => {
+      drum(sfxBus, t + s, { freq: 110, to: 50, dur: 0.5, vol: 0.4 });
+      sweep(sfxBus, t + s, { dur: 1.2, vol: 0.05, from: 6000, to: 9000, type: 'highpass', q: 0.5 }); // 심벌
+    });
+    for (let i = 0; i < 8; i++) snare(sfxBus, t + 1.0 + i * 0.055, 0.04 + i * 0.008); // 작은북 굴리기
+    [96, 100, 103, 108].forEach((m, i) => bell(sfxBus, m, t + 1.6 + i * 0.09, { vol: 0.05 }));
+    applause(sfxBus, t + 1.5, 3.4);
   },
   fail: (t) => {
     [[69, 0], [67, 0.25], [64, 0.5], [65, 0.85]].forEach(([m, s]) => piano(sfxBus, m, t + s, { vol: 0.13, len: 1 }));

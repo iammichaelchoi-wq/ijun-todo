@@ -1086,3 +1086,7 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 .vd-rec.paused .vd-live { color: #475467; }
 .vd-rec.paused .vd-live i { background: #98a2b3; animation: none; }
 .vd-ctrl { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+/* 🎉 하루 할 일 다 했을 때 (v30) — 칭찬 한마디를 크게 */
+.celebrate.is-big h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.2; }
+.celebrate.is-big .cel-sub { white-space: pre-line; font-size: 1.2rem; line-height: 1.5; }

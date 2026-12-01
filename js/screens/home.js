@@ -12,6 +12,7 @@ import { recordDiary, playClip, recordFree, openVoiceBox } from '../ui/voice.js'
 import { clockText, bedtimeText } from '../logic/clock.js';
 import { NAMETAGS, nameTagInner } from '../ui/nametag.js';
 import { celebrate } from '../ui/celebrate.js';
+import { praiseFor } from '../logic/praise.js';
 import { starAward } from '../ui/star-award.js';
 import { bioVerify } from '../ui/bio.js';
 import { pinPad, resetPin, FORGOT } from '../ui/pinpad.js';
@@ -270,10 +271,13 @@ export default function home(root, ctx) {
     }
     if (!allDone) return;
     await new Promise((r) => setTimeout(r, 450));
-    if (!needsApproval()) return grantStar(k);
+    if (!needsApproval()) return grantStar(k, true);
+    const pr = praiseFor(k, store.get().childName);
     const v = await celebrate({
-      title: '오늘 할 일 다 했다!',
-      sub: '이제 엄마(아빠)한테 검사 받자! 검사를 통과하면 ⭐ 별을 받아요.',
+      title: pr.title,
+      sub: `${pr.line}\n이제 엄마(아빠)한테 검사 받자! 통과하면 ⭐ 별을 받아요.`,
+      fx: 'cheer',
+      big: true,
       rewards: ['<span class="rw-icon">👩</span> 엄마가 비밀번호를 누르고 하나씩 확인해요'],
       buttons: [
         { label: '나중에', value: 'later' },
@@ -338,7 +342,7 @@ export default function home(root, ctx) {
   }
 
   /** 별(⭐ 스티커) + 코인 + 연속 기록 + 보스 필살 — 검사 통과(또는 검사 끈 경우 다 했을 때) */
-  async function grantStar(day) {
+  async function grantStar(day, justDone = false) {
     const now = Date.now();
     const bossBeforeLeft = bossOf(store.get(), k).left;
     const before = wishProgress(store.get(), 'todo').earned;
@@ -368,8 +372,10 @@ export default function home(root, ctx) {
     if (newWish) rewards.push('<span class="rw-icon">🎟</span> 할 일 판 5개 완성! 스티커판에서 소원을 적어 봐!');
     const st = todayStatus(s, k);
     const v = await celebrate({
-      title: needsApproval() ? '⭐ 별을 받았다!' : '오늘 할 일 다 했다!',
-      sub: '이준이 최고! 정말 멋져!',
+      title: needsApproval() ? '⭐ 별을 받았다!' : praiseFor(day, s.childName).title,
+      sub: needsApproval() ? '엄마 검사까지 통과! 정말 멋져!' : praiseFor(day, s.childName).line,
+      fx: justDone ? 'cheer' : 'win',
+      big: justDone,
       rewards,
       buttons: st.bonus
         ? [{ label: '좋아!', value: 'ok', cls: 'primary' }]

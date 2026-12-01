@@ -11,9 +11,9 @@ import { characterHTML } from './character.js';
  * @param {string[]} o.rewards 보상 줄 (HTML 허용 — 고정 문구만 넣는다)
  * @param {{label:string,value:any,cls?:string}[]} o.buttons
  */
-export function celebrate({ title, sub = '', rewards = [], mood = 'happy', buttons = [{ label: '좋아!', value: 'ok', cls: 'primary' }], fail = false, quiet = false }) {
+export function celebrate({ title, sub = '', rewards = [], mood = 'happy', buttons = [{ label: '좋아!', value: 'ok', cls: 'primary' }], fail = false, quiet = false, fx = 'win', big = false }) {
   return new Promise((resolve) => {
-    const m = el(`<div class="celebrate ${fail ? 'is-fail' : ''}">
+    const m = el(`<div class="celebrate ${fail ? 'is-fail' : ''} ${big ? 'is-big' : ''}">
       <div class="cel-inner">
         <div class="cel-char">${characterHTML(mood, 'big bounce')}</div>
         <div class="cel-text">
@@ -27,8 +27,9 @@ export function celebrate({ title, sub = '', rewards = [], mood = 'happy', butto
     document.body.append(m);
     if (fail) sound.play('fail');
     else if (!quiet) {
-      sound.play('win');
+      sound.play(fx);
       confetti();
+      if (big) [700, 1500].forEach((ms) => setTimeout(() => m.isConnected && confetti(), ms));
       if (rewards.length) setTimeout(() => sound.play('sticker'), 600);
     }
     m.addEventListener('click', (e) => {
