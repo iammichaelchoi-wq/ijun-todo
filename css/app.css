@@ -1123,3 +1123,10 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 .xm-box.got .xm-santa, .xm-box.got .xm-gift { font-size: 2.6rem; }
 .xm-box.got .xm-sub { margin-bottom: 4px; }
 .xm-got .cel-reward { font-size: 1rem; padding: 6px 12px; }
+
+/* 🤝 캐릭터 옆 친구 (v33) — 작게, 살짝 둥실 */
+.buddy-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.buddy-pals { display: flex; align-items: flex-end; gap: 2px; margin-left: 4px; }
+.buddy-pals img { height: 92px; width: auto; max-width: 110px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .18)); animation: pal-bob 3.2s ease-in-out infinite; }
+@keyframes pal-bob { 50% { transform: translateY(-6px); } }
+@media (orientation: landscape) and (min-width: 981px) { .buddy-pals img { height: clamp(58px, 10.5dvh, 96px); } }

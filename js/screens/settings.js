@@ -15,7 +15,7 @@ import { listClips, deleteClip, clearClips, kindOf, secLabel } from '../ui/voice
 import { clockText } from '../logic/clock.js';
 import { showXmasMorning } from '../ui/xmas-morning.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
-import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
+import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES, PAL_FILES } from '../ui/character.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
 import { ITEMS } from './play.js';
 import { adjustCoins, equipped, gameCoinsOn, DEFAULT_SHOP, WEAPONS, CARS, owns } from '../logic/shop.js';
@@ -34,7 +34,7 @@ const TABS = [
 ];
 const TIMER_OPTS = [0, 30, 60, 120, 180, 300];
 const timerLabel = (s) => (s === 0 ? '없음' : s < 60 ? `${s}초` : `${s / 60}분`);
-const MOOD_KO = { all: '모든 상황', happy: '기뻐하기', cheer: '응원하기', think: '생각하기', sad: '아쉬워하기', monster: '👾 몬스터 (게임의 적)', boss: '👹 보스 몬스터 (마지막 적)' };
+const MOOD_KO = { all: '모든 상황', happy: '기뻐하기', cheer: '응원하기', think: '생각하기', sad: '아쉬워하기', pal: '🤝 옆 친구 (캐릭터 옆에 작게)', monster: '👾 몬스터 (게임의 적)', boss: '👹 보스 몬스터 (마지막 적)' };
 
 export default function settings(root, ctx, args) {
   if (!unlocked) {
@@ -416,7 +416,7 @@ export default function settings(root, ctx, args) {
     const s = store.get();
     const imgs = await listImages();
     const found = folderStatus();
-    const expected = [...FOLDER_NAMES.map((n) => `${n}.png`), ...Object.keys(MONSTER_FILES).map((n) => `monsters/${n}.png`)];
+    const expected = [...FOLDER_NAMES.map((n) => `${n}.png`), ...PAL_FILES.map((n) => `${n}.png`), ...Object.keys(MONSTER_FILES).map((n) => `monsters/${n}.png`)];
     const urls = [];
     const html = `<section class="set-sec">
       <h2>어떤 캐릭터를 보여 줄까요?</h2>

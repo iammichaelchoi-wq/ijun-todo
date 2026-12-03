@@ -18,6 +18,13 @@ let folderFound = [];
 export const MONSTER_FILES = { bokoblin: 'normal', guardian: 'normal', lynel: 'boss' };
 let monsters = { normal: [], boss: null };
 export const monsterImages = () => monsters;
+// 🤝 캐릭터 옆에 작게 같이 나오는 친구들 (assets/characters/pal1~3.png 또는 올린 이미지 «옆 친구»)
+export const PAL_FILES = ['pal1', 'pal2', 'pal3'];
+let pals = [];
+export const palImages = () => pals;
+/** 홈 캐릭터 옆 친구들 HTML (없으면 빈 글자) */
+export const palsHTML = () =>
+  pals.length ? `<div class="buddy-pals">${pals.map((u, i) => `<img src="${esc(u)}" alt="" draggable="false" style="animation-delay:${-i * 0.8}s">`).join('')}</div>` : '';
 
 function probe(url) {
   return new Promise((resolve) => {
@@ -61,11 +68,28 @@ export async function loadCharacters() {
       else mon.normal.push(url);
     }),
   );
+  // 옆 친구 (폴더)
+  const folderPals = [];
+  await Promise.all(
+    PAL_FILES.map(async (name) => {
+      const url = `assets/characters/${name}.png`;
+      if (await probe(url)) {
+        folderFound.push(`${name}.png`);
+        folderPals.push(url);
+      }
+    }),
+  );
+  folderPals.sort();
   // 올린 이미지 (폴더보다 우선)
   for (const g of Object.values(groups)) for (const u of Object.values(g)) if (u.startsWith('blob:')) URL.revokeObjectURL(u);
-  for (const u of [...monsters.normal, monsters.boss]) if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
+  for (const u of [...monsters.normal, monsters.boss, ...pals]) if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
+  const upPals = [];
   const upMon = { normal: [], boss: null };
   for (const rec of await listImages()) {
+    if (rec.mood === 'pal') {
+      upPals.push(URL.createObjectURL(rec.blob));
+      continue;
+    }
     if (rec.mood === 'monster' || rec.mood === 'boss') {
       const u = URL.createObjectURL(rec.blob);
       if (rec.mood === 'boss') upMon.boss = u;
@@ -83,6 +107,7 @@ export async function loadCharacters() {
     boss: upMon.boss || mon.boss,
   };
   monsters.normal.sort();
+  pals = (upPals.length ? upPals : folderPals).slice(0, 3);
 }
 
 /** 지금 캐릭터가 사진(이미지)인지 — 사진이면 무기 이모지를 겹쳐 그리지 않는다 */

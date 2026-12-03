@@ -4,7 +4,7 @@ import * as store from '../store.js';
 import { tasksFor, checksFor, check, uncheck, isAllDone, progress, canUndo, UNDO_MS, addDays, pagesFor, pageLabel } from '../logic/day.js';
 import { awardTodo, revokeTodo, todayStatus, wishProgress, wishesAvailable } from '../logic/stickers.js';
 import { esc, delegate, koreanDate, toast, confirmBox, modal } from '../ui/dom.js';
-import { characterHTML, setMood } from '../ui/character.js';
+import { characterHTML, setMood, palsHTML } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { runTimer } from '../ui/timer.js';
 import { openTimer } from '../ui/countdown.js';
@@ -184,7 +184,7 @@ export default function home(root, ctx) {
         <div class="home-date">${dayWord && view !== k ? `<small>${dayWord}</small> ` : ''}${koreanDate(view)}<button class="app-ver" data-act="ver" aria-label="새 버전 확인">${APP_VERSION} · ${+APP_DATE.slice(5, 7)}월 ${+APP_DATE.slice(8)}일 업데이트</button></div>
         <div class="buddy">
           <div class="bubble">${esc(bubbleText())}</div>
-          ${characterHTML(total && done === total ? 'happy' : 'cheer', 'buddy-char')}
+          <div class="buddy-stage">${characterHTML(total && done === total ? 'happy' : 'cheer', 'buddy-char')}${palsHTML()}</div>
         </div>
         <div class="today-stickers" aria-label="오늘 받은 스티커">
           <div class="ts-label">${dayWord || '그날'} 스티커</div>
