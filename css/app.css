@@ -1102,3 +1102,24 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 .vd-santa { font-size: 4.2rem; line-height: 1; margin: 2px 0 -4px; animation: santa-bob 2.4s ease-in-out infinite; }
 .vd-santa span { font-size: .55em; margin-left: -6px; vertical-align: bottom; }
 @keyframes santa-bob { 50% { transform: translateY(-6px) rotate(-4deg); } }
+
+/* 🎅 크리스마스 아침 (v32) */
+.xm-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: safe center; padding: 16px; background: radial-gradient(circle at 50% 30%, #23406b, #0f1d36 70%); overflow-y: auto; }
+.snow.on-top { z-index: 61; }
+.xm-box { position: relative; z-index: 62; width: min(560px, 94vw); padding: 22px 22px 26px; border-radius: 24px; background: #fff; text-align: center; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); border: 6px solid #b42318; outline: 4px dashed #fff; outline-offset: -12px; }
+.xm-preview { margin: 0 0 4px; font-size: .85rem; color: #475467; font-weight: 800; }
+.xm-santa { font-size: 5rem; line-height: 1; animation: santa-bob 2.2s ease-in-out infinite; }
+.xm-box h1 { margin: 6px 0 2px; font-size: clamp(1.5rem, 3.6vw, 2.1rem); color: #b42318; word-break: keep-all; }
+.xm-sub { margin: 0 0 10px; font-size: 1.15rem; font-weight: 800; color: var(--ink2); }
+.xm-gift { font-size: 6rem; line-height: 1; border: 0; background: none; cursor: pointer; animation: xm-wiggle 1.2s ease-in-out infinite; }
+.xm-gift.opening { animation: xm-shake .15s linear 6; }
+.xm-gift.open { animation: pop .5s; }
+.xm-hint { margin: 2px 0 0; font-weight: 900; color: #b42318; }
+.xm-got { display: grid; gap: 8px; margin-top: 8px; }
+.xm-got .cel-reward { opacity: 1; animation: none; }
+.nt-xmas { background: repeating-linear-gradient(135deg, #fff 0 10px, #fde4e1 10px 20px); color: #b42318; border: 4px solid #b42318; border-radius: 14px; box-shadow: 0 4px 0 #7a1a12; }
+@keyframes xm-wiggle { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-8deg); } 30% { transform: rotate(8deg); } 45% { transform: rotate(0); } }
+@keyframes xm-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px) rotate(-6deg); } 75% { transform: translateX(8px) rotate(6deg); } }
+.xm-box.got .xm-santa, .xm-box.got .xm-gift { font-size: 2.6rem; }
+.xm-box.got .xm-sub { margin-bottom: 4px; }
+.xm-got .cel-reward { font-size: 1rem; padding: 6px 12px; }

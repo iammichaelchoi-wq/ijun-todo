@@ -8,12 +8,13 @@ import { characterHTML, setMood } from '../ui/character.js';
 import * as sound from '../ui/sound.js';
 import { runTimer } from '../ui/timer.js';
 import { openTimer } from '../ui/countdown.js';
-import { recordDiary, playClip, recordFree, openVoiceBox } from '../ui/voice.js';
+import { recordDiary, playClip, recordFree, openVoiceBox, listClips } from '../ui/voice.js';
 import { clockText, bedtimeText } from '../logic/clock.js';
 import { NAMETAGS, nameTagInner } from '../ui/nametag.js';
 import { celebrate } from '../ui/celebrate.js';
 import { praiseFor } from '../logic/praise.js';
-import { isXmasSeason, xmasText } from '../logic/xmas.js';
+import { isXmasSeason, xmasText, xmasMorningDue, takeXmasGift, hasXmasTag } from '../logic/xmas.js';
+import { showXmasMorning } from '../ui/xmas-morning.js';
 import { startSnow } from '../ui/snow.js';
 import { starAward } from '../ui/star-award.js';
 import { bioVerify } from '../ui/bio.js';
@@ -555,7 +556,7 @@ export default function home(root, ctx) {
       const name = s.childName || '최이준';
       const v = await modal(
         `<h2>🏷 명찰 고르기</h2>
-        <div class="nt-pick">${NAMETAGS.map((t) => `<button type="button" class="nt-opt ${t.id === (s.nameTag || 'school') ? 'on' : ''}" data-nt="${t.id}"><span class="nametag nt-${t.id}">${nameTagInner(t.id, name)}</span><small>${esc(t.name)}</small></button>`).join('')}</div>`,
+        <div class="nt-pick">${NAMETAGS.filter((t) => !t.locked || hasXmasTag(s)).map((t) => `<button type="button" class="nt-opt ${t.id === (s.nameTag || 'school') ? 'on' : ''}" data-nt="${t.id}"><span class="nametag nt-${t.id}">${nameTagInner(t.id, name)}</span><small>${esc(t.name)}</small></button>`).join('')}</div>`,
         {
           cls: 'nt-modal',
           buttons: [{ label: '닫기', value: null }],
@@ -682,7 +683,7 @@ export default function home(root, ctx) {
     ? setTimeout(() => bossCelebrate(bossOf(store.get(), k)), 500)
     : introNeeded
       ? setTimeout(() => {
-          if (document.querySelector('.modal-back, .celebrate') || (location.hash.replace(/^#\/?/, '').split('/')[0] || 'home') !== 'home') return;
+          if (document.querySelector('.modal-back, .celebrate, .xm-back') || (location.hash.replace(/^#\/?/, '').split('/')[0] || 'home') !== 'home') return;
           store.update((st) => (st.bossSeen = week));
           showBoss(true);
         }, 700)
@@ -696,7 +697,21 @@ export default function home(root, ctx) {
     if (b) b.innerHTML = bedtimeText(now, store.get().bedtime || '21:00');
   }, 10_000);
   const stopSnow = xmasOn() ? startSnow() : () => {};
+  // 🎅 크리스마스 아침 깜짝 선물 (25·26일 처음 열 때 한 번)
+  const xmasT = xmasMorningDue(store.get())
+    ? setTimeout(async () => {
+        if (document.querySelector('.xm-back')) return;
+        const santaHeard = (await listClips()).some((c) => c.kind === 'santa');
+        await showXmasMorning({
+          name: store.get().childName,
+          santaHeard,
+          onOpen: () => store.update((st) => takeXmasGift(st)),
+        });
+        paint();
+      }, 300)
+    : null;
   return () => {
+    clearTimeout(xmasT);
     stopSnow();
     clearInterval(clockT);
     clearTimeout(lateT);

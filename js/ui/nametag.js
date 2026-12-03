@@ -13,6 +13,7 @@ export const NAMETAGS = [
   { id: 'melon', name: '수박', emoji: '🍉' },
   { id: 'ticket', name: '주황 티켓', emoji: '🎟' },
   { id: 'tag', name: '모험 이름표', emoji: '🗺' },
+  { id: 'xmas', name: '크리스마스', emoji: '🎄', locked: true }, // 크리스마스 아침 선물로 생김
 ];
 
 export const nameTagOf = (id) => NAMETAGS.find((t) => t.id === id) || NAMETAGS[0];

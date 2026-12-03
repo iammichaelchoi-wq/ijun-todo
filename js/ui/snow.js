@@ -1,9 +1,9 @@
 // ❄ 눈 내리기 — 화면 위에 살짝 (누르기는 막지 않는다). 움직임 줄이기 설정이면 안 내린다.
 
-export function startSnow(n = 28) {
+export function startSnow(n = 28, top = false) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return () => {};
   const box = document.createElement('div');
-  box.className = 'snow';
+  box.className = top ? 'snow on-top' : 'snow';
   box.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < n; i++) {
     const f = document.createElement('i');

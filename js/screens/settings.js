@@ -13,6 +13,7 @@ import { choosePin } from '../ui/pinpad.js';
 import { bioSupported, bioRegister, bioVerify } from '../ui/bio.js';
 import { listClips, deleteClip, clearClips, kindOf, secLabel } from '../ui/voice.js';
 import { clockText } from '../logic/clock.js';
+import { showXmasMorning } from '../ui/xmas-morning.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
 import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES } from '../ui/character.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
@@ -485,7 +486,8 @@ export default function settings(root, ctx, args) {
       <h2>기타</h2>
       <label class="check-line"><input type="checkbox" data-act="soundToggle" ${s.sound ? 'checked' : ''}> 효과음 켜기</label>
       <label class="check-line">🏷 명찰 이름 <input data-act="childName" maxlength="8" value="${esc(s.childName || '최이준')}" style="width:9em"></label>
-      <label class="check-line"><input type="checkbox" data-act="xmasOn" ${s.xmasOn !== false ? 'checked' : ''}> 🎄 크리스마스 꾸미기 (12월 1~26일: 눈 내리기 · 크리스마스까지 며칠 · 🎅 선물 녹음)</label>
+      <label class="check-line"><input type="checkbox" data-act="xmasOn" ${s.xmasOn !== false ? 'checked' : ''}> 🎄 크리스마스 꾸미기 (12월 1~26일: 눈 내리기 · 크리스마스까지 며칠 · 🎅 선물 녹음 · 25일 아침 깜짝 선물 🪙100)</label>
+      <button type="button" class="btn mini" data-act="xmasPreview">🎅 크리스마스 아침 미리 보기</button>
       <label class="check-line"><input type="checkbox" data-act="bedOn" ${s.bedtimeOn !== false ? 'checked' : ''}> 🌙 홈 화면에 «잠자기까지 남은 시간» 보이기 · 잠자는 시간 <input type="time" data-act="bedtime" value="${esc(s.bedtime || '21:00')}"></label>
       <p class="help">저장 공간: <span id="persistInfo">확인 중…</span></p>
       <button class="btn danger" data-act="reset">모든 데이터 지우기</button>
@@ -778,6 +780,9 @@ export default function settings(root, ctx, args) {
       await deleteClip(b.dataset.id);
       toast('녹음을 지웠어요');
       fillVoice();
+    },
+    xmasPreview() {
+      showXmasMorning({ name: store.get().childName, santaHeard: true, preview: true });
     },
     async bioOn() {
       if (!(await bioSupported())) {
