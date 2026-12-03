@@ -485,6 +485,7 @@ export default function settings(root, ctx, args) {
       <h2>기타</h2>
       <label class="check-line"><input type="checkbox" data-act="soundToggle" ${s.sound ? 'checked' : ''}> 효과음 켜기</label>
       <label class="check-line">🏷 명찰 이름 <input data-act="childName" maxlength="8" value="${esc(s.childName || '최이준')}" style="width:9em"></label>
+      <label class="check-line"><input type="checkbox" data-act="xmasOn" ${s.xmasOn !== false ? 'checked' : ''}> 🎄 크리스마스 꾸미기 (12월 1~26일: 눈 내리기 · 크리스마스까지 며칠 · 🎅 선물 녹음)</label>
       <label class="check-line"><input type="checkbox" data-act="bedOn" ${s.bedtimeOn !== false ? 'checked' : ''}> 🌙 홈 화면에 «잠자기까지 남은 시간» 보이기 · 잠자는 시간 <input type="time" data-act="bedtime" value="${esc(s.bedtime || '21:00')}"></label>
       <p class="help">저장 공간: <span id="persistInfo">확인 중…</span></p>
       <button class="btn danger" data-act="reset">모든 데이터 지우기</button>
@@ -859,6 +860,8 @@ export default function settings(root, ctx, args) {
     } else if (t.dataset.act === 'childName') {
       const n = t.value.trim().slice(0, 8);
       if (n) store.update((s) => (s.childName = n));
+    } else if (t.dataset.act === 'xmasOn') {
+      store.update((s) => (s.xmasOn = t.checked));
     } else if (t.dataset.act === 'bedOn') {
       store.update((s) => (s.bedtimeOn = t.checked));
     } else if (t.dataset.act === 'bedtime') {

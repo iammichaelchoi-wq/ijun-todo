@@ -51,6 +51,7 @@ export function defaultState() {
     nameTag: 'school', // 명찰 모양 (ui/nametag.js)
     bedtime: '21:00', // 홈 화면 «잠자기까지 남은 시간»
     bedtimeOn: true,
+    xmasOn: true, // 🎄 12월 크리스마스 꾸미기
     coins: 0,
     coinDays: {}, // { 'YYYY-MM-DD': 그날 게임으로 모은 코인 }
     owned: [], // 상점에서 산 것 (무료 기본 장비는 빼고)

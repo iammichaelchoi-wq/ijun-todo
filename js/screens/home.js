@@ -13,6 +13,8 @@ import { clockText, bedtimeText } from '../logic/clock.js';
 import { NAMETAGS, nameTagInner } from '../ui/nametag.js';
 import { celebrate } from '../ui/celebrate.js';
 import { praiseFor } from '../logic/praise.js';
+import { isXmasSeason, xmasText } from '../logic/xmas.js';
+import { startSnow } from '../ui/snow.js';
 import { starAward } from '../ui/star-award.js';
 import { bioVerify } from '../ui/bio.js';
 import { pinPad, resetPin, FORGOT } from '../ui/pinpad.js';
@@ -36,6 +38,8 @@ export default function home(root, ctx) {
   const setView = (d) => (view = d);
   let undoTimer = null;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  const xmasOn = () => store.get().xmasOn !== false && isXmasSeason();
 
   function bubbleText() {
     if (view < k) return '이날은 이렇게 했어!';
@@ -174,6 +178,7 @@ export default function home(root, ctx) {
           <div class="clock-row"><b class="clock" data-clock>${clockText(new Date())}</b></div>
           <div class="tool-row"><button class="kt-btn" data-act="timerOpen">⏱ 타이머</button><button class="kt-btn" data-act="recFree">🎙 녹음</button><button class="kt-btn" data-act="voiceBox">🎧 녹음함</button></div>
           ${s.bedtimeOn !== false ? `<div class="bedtime" data-bed>${bedtimeText(new Date(), s.bedtime || '21:00')}</div>` : ''}
+          ${xmasOn() ? `<button class="xmas-line" data-act="santa">${xmasText(new Date())} · <span>🎅 선물 말하기</span></button>` : ''}
         </div>
         <div class="home-date">${dayWord && view !== k ? `<small>${dayWord}</small> ` : ''}${koreanDate(view)}<button class="app-ver" data-act="ver" aria-label="새 버전 확인">${APP_VERSION} · ${+APP_DATE.slice(5, 7)}월 ${+APP_DATE.slice(8)}일 업데이트</button></div>
         <div class="buddy">
@@ -583,6 +588,13 @@ export default function home(root, ctx) {
       sound.play('tap');
       openVoiceBox();
     },
+    async santa() {
+      sound.play('tap');
+      if (await recordFree('santa')) {
+        sound.play('sticker');
+        toast('🎅 산타 할아버지께 잘 전해 줄게!', 3000);
+      }
+    },
     undo: (b) => doUndo(b.dataset.id),
     inspect() {
       sound.play('tap');
@@ -683,7 +695,9 @@ export default function home(root, ctx) {
     const b = root.querySelector('[data-bed]');
     if (b) b.innerHTML = bedtimeText(now, store.get().bedtime || '21:00');
   }, 10_000);
+  const stopSnow = xmasOn() ? startSnow() : () => {};
   return () => {
+    stopSnow();
     clearInterval(clockT);
     clearTimeout(lateT);
     off();

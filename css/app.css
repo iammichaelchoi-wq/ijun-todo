@@ -1090,3 +1090,15 @@ button.wish-have { border: 0; font: inherit; font-size: 1.15rem; font-weight: 80
 /* 🎉 하루 할 일 다 했을 때 (v30) — 칭찬 한마디를 크게 */
 .celebrate.is-big h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.2; }
 .celebrate.is-big .cel-sub { white-space: pre-line; font-size: 1.2rem; line-height: 1.5; }
+
+/* 🎄 크리스마스 (v31) — 눈 내리기 + 한 줄 */
+.snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.snow i { position: absolute; top: -24px; font-style: normal; color: #c9def5; text-shadow: 0 0 1px #4f7aab, 0 0 1px #4f7aab, 0 0 5px #fff; animation-name: snow-fall, snow-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; will-change: transform; }
+@keyframes snow-fall { to { top: 102%; } }
+@keyframes snow-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
+.xmas-line { display: block; margin: 4px auto 0; padding: 4px 10px; white-space: nowrap; max-width: 100%; border: 1px dashed #d0d5dd; border-radius: 999px; background: rgba(255, 255, 255, .75); font: inherit; font-size: .76rem; font-weight: 800; color: #475467; cursor: pointer; }
+.xmas-line b { color: #b42318; }
+.xmas-line span { color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
+.vd-santa { font-size: 4.2rem; line-height: 1; margin: 2px 0 -4px; animation: santa-bob 2.4s ease-in-out infinite; }
+.vd-santa span { font-size: .55em; margin-left: -6px; vertical-align: bottom; }
+@keyframes santa-bob { 50% { transform: translateY(-6px) rotate(-4deg); } }

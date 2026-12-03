@@ -6,6 +6,7 @@ import { el, esc, koreanDate } from './dom.js';
 import * as sound from './sound.js';
 import { clockText } from '../logic/clock.js';
 import { dateKey, addDays } from '../logic/day.js';
+import { isXmasSeason } from '../logic/xmas.js';
 
 const DB = 'ijun-todo-voice';
 const STORE = 'clips';
@@ -15,7 +16,10 @@ export const KINDS = [
   { id: 'book', icon: '📖', name: '책 읽기', ask: '무슨 책이야? 제목을 먼저 말하고 소리 내서 읽어 봐!' },
   { id: 'diary', icon: '🎨', name: '일기', ask: '오늘 뭐 했어? 제일 재밌었던 건? 내일 하고 싶은 건?' },
   { id: 'free', icon: '🎤', name: '자유', ask: '노래, 이야기, 하고 싶은 말 — 뭐든지 좋아!' },
+  { id: 'santa', icon: '🎅', name: '산타에게', ask: '산타 할아버지께 말해 봐! 받고 싶은 선물은 뭐야? 왜 갖고 싶어? 올해 잘한 일도 자랑해 봐!' },
 ];
+/** 녹음 창에 보일 종류 (산타는 크리스마스 때만) */
+const kindsFor = (cur) => KINDS.filter((x) => x.id !== 'santa' || isXmasSeason() || cur === 'santa');
 export const kindOf = (c) => KINDS.find((x) => x.id === (c.kind || (c.taskId ? 'diary' : 'free'))) || KINDS[2];
 /** 1분 20초 */
 export const secLabel = (n) => {
@@ -125,7 +129,8 @@ export function recordDiary(task, date, { free = false } = {}) {
     const m = el(`<div class="modal-back"><div class="modal vd-box">
       <h2>${esc(task.icon || '🎙')} ${esc(task.title)}</h2>
       <div class="vd-step vd-pick">
-        ${free ? `<div class="vd-kinds">${KINDS.map((x) => `<button class="vd-kind ${x.id === kind ? 'on' : ''}" data-kind="${x.id}"><span>${x.icon}</span>${x.name}</button>`).join('')}</div>` : ''}
+        ${free ? `<div class="vd-kinds">${kindsFor(kind).map((x) => `<button class="vd-kind ${x.id === kind ? 'on' : ''}" data-kind="${x.id}"><span>${x.icon}</span>${x.name}</button>`).join('')}</div>` : ''}
+        <div class="vd-santa" ${kind === 'santa' ? '' : 'hidden'}>🎅<span>🎁</span></div>
         <p class="vd-ask">${esc(kindInfo().ask)}</p>
         <button class="vd-mic" data-a="rec" aria-label="녹음 시작"><span>🎙</span>녹음 시작</button>
       </div>
@@ -286,6 +291,7 @@ export function recordDiary(task, date, { free = false } = {}) {
         kind = kb.dataset.kind;
         m.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('on', b === kb));
         m.querySelector('.vd-pick .vd-ask').textContent = kindInfo().ask;
+        m.querySelector('.vd-santa').hidden = kind !== 'santa';
         sound.play('tap');
         return;
       }
@@ -306,7 +312,8 @@ export function recordDiary(task, date, { free = false } = {}) {
 }
 
 /** 🎙 홈에서 자유 녹음 (책 읽기·일기·자유). 저장하면 true */
-export const recordFree = (kind) => recordDiary({ icon: '🎙', title: '녹음하기', kind }, dateKey(), { free: true });
+export const recordFree = (kind) =>
+  recordDiary(kind === 'santa' ? { icon: '🎅', title: '산타 할아버지께 말하기', kind } : { icon: '🎙', title: '녹음하기', kind }, dateKey(), { free: true });
 
 /** 🎧 녹음함 — 날짜별로 묶고, 그 안은 시간 순 (최근 것 위). 아이는 듣기만 (지우기는 부모 설정) */
 export async function openVoiceBox() {
@@ -314,7 +321,7 @@ export async function openVoiceBox() {
   let clips = await listClips();
   const m = el(`<div class="modal-back"><div class="modal vb-box">
     <h2>🎧 녹음함</h2>
-    <div class="vb-filter">${[{ id: 'all', icon: '', name: '전체' }, ...KINDS].map((x) => `<button class="mini ${x.id === 'all' ? 'on' : ''}" data-f="${x.id}">${x.icon} ${x.name}</button>`).join('')}</div>
+    <div class="vb-filter">${[{ id: 'all', icon: '', name: '전체' }, ...KINDS.filter((x) => x.id !== 'santa' || isXmasSeason() || clips.some((c) => c.kind === 'santa'))].map((x) => `<button class="mini ${x.id === 'all' ? 'on' : ''}" data-f="${x.id}">${x.icon} ${x.name}</button>`).join('')}</div>
     <div class="vb-list"></div>
     <div class="modal-btns"><button class="btn" data-a="close">닫기</button><button class="btn primary" data-a="new">🎙 새로 녹음</button></div>
   </div></div>`);
