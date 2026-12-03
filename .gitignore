@@ -9,5 +9,8 @@ node_modules/
 .DS_Store
 Thumbs.db
 
+# 그림 꾸러미 열쇠 (tools/pack.mjs) — 절대 올리지 않는다
+.pack-pass
+
 # 로컬 개발 설정
 .claude/

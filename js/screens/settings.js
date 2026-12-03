@@ -15,7 +15,8 @@ import { listClips, deleteClip, clearClips, kindOf, secLabel } from '../ui/voice
 import { clockText } from '../logic/clock.js';
 import { showXmasMorning } from '../ui/xmas-morning.js';
 import { toriSVG, TORI_MOODS } from '../ui/tori.js';
-import { loadCharacters, folderStatus, FOLDER_NAMES, MOODS, MONSTER_FILES, PAL_FILES } from '../ui/character.js';
+import { loadCharacters, folderStatus, packCount, FOLDER_NAMES, MOODS, MONSTER_FILES, PAL_FILES } from '../ui/character.js';
+import { hasPackKey, setPackKey, clearPackKey } from '../ui/pack.js';
 import { listImages, putImage, deleteImage, clearImages, shrink, blobToDataURL, dataURLToBlob } from '../ui/images.js';
 import { ITEMS } from './play.js';
 import { adjustCoins, equipped, gameCoinsOn, DEFAULT_SHOP, WEAPONS, CARS, owns } from '../logic/shop.js';
@@ -444,6 +445,15 @@ export default function settings(root, ctx, args) {
         .join('') || '<p class="muted">아직 넣은 이미지가 없어요</p>'}</div>
     </section>
     <section class="set-sec">
+      <h2>🔐 그림 꾸러미 열쇠 <small>PC 에서 넣은 캐릭터를 자동으로 받기</small></h2>
+      <p class="help">아빠 PC 에서 만든 «잠근 그림 꾸러미»를 받아서 풀어요. 정한 열쇠 글자를 이 태블릿에 <b>한 번만</b> 넣으면, 그 뒤로는 캐릭터가 바뀔 때마다 앱이 알아서 받아요.<br>
+      꾸러미 그림보다 위에서 «이 태블릿에 넣은 이미지»가 먼저 나와요 (같은 상황이면).</p>
+      ${hasPackKey()
+        ? `<p>✅ 열쇠가 들어 있어요 — 꾸러미 그림 <b>${packCount()}장</b>${packCount() ? '' : ' (지금은 못 받았어요. 인터넷을 확인해 주세요)'}</p>
+      <div class="inline-form"><button class="btn mini" data-act="packReload">다시 받기</button><button class="btn mini" data-act="packOff">열쇠 지우기</button></div>`
+        : `<div class="inline-form wrap"><input id="packPass" type="password" placeholder="열쇠 글자" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" data-act="packOn">열쇠 넣기</button></div>`}
+    </section>
+    <section class="set-sec">
       <h2>assets 폴더 이미지 (characters · monsters)</h2>
       <p class="help">PC 에서 직접 실행하거나 배포할 때 폴더에 넣은 이미지예요. 파일명 규칙은 README 를 봐 주세요.</p>
       <p>${expected.map((f) => `${found.includes(f) ? '✅' : '⬜'} ${f}`).join(' &nbsp; ')}${found.filter((f) => !expected.includes(f)).length ? ` &nbsp; (상황별: ${found.filter((f) => !expected.includes(f)).join(', ')})` : ''}</p>
@@ -758,6 +768,28 @@ export default function settings(root, ctx, args) {
     },
     delPhrase(b) {
       store.update((s) => s.english.phrases.splice(+b.dataset.i, 1));
+      repaint();
+    },
+    async packOn() {
+      const pass = root.querySelector('#packPass')?.value || '';
+      if (pass.trim().length < 8) return toast('열쇠 글자는 8글자 이상이에요');
+      toast('꾸러미를 받아서 여는 중…');
+      const r = await setPackKey(pass);
+      if (r === 'wrong') return toast('열쇠가 맞지 않아요. 다시 넣어 주세요', 3500);
+      if (r === 'nopack') return toast('꾸러미를 받지 못했어요. 인터넷을 확인해 주세요', 3500);
+      await loadCharacters();
+      toast(`열었어요 — 그림 ${r}장`, 3000);
+      repaint();
+    },
+    async packReload() {
+      await loadCharacters();
+      toast(`꾸러미 그림 ${packCount()}장`);
+      repaint();
+    },
+    async packOff() {
+      if (!(await confirmBox('그림 꾸러미 열쇠를 지울까요?<br>꾸러미 그림이 안 보이게 돼요. (다시 넣으면 돼요)', '지우기', true))) return;
+      clearPackKey();
+      await loadCharacters();
       repaint();
     },
     async delImg(b) {

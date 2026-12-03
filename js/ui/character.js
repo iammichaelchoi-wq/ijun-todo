@@ -1,12 +1,14 @@
 // 캐릭터 고르기
 // 1) 부모 설정에서 올린 이미지(IndexedDB, 기기 안에만)
 // 2) assets/characters/ 폴더의 이미지 (kirby.png, link.png, kirby-happy.png …)
+//    — 또는 잠근 그림 꾸러미(assets/pack.bin, js/ui/pack.js) 안의 같은 이름 그림 (꾸러미가 먼저)
 // 3) 둘 다 없으면 오리지널 고양이 "토리"
 
 import * as store from '../store.js';
 import { toriSVG } from './tori.js';
 import { listImages } from './images.js';
 import { esc } from './dom.js';
+import { loadPack } from './pack.js';
 
 export const FOLDER_NAMES = ['kirby', 'link'];
 export const MOODS = ['happy', 'cheer', 'think', 'sad']; // 파일명 뒤에 붙는 상황 (예: kirby-happy.png)
@@ -26,6 +28,15 @@ export const palImages = () => pals;
 export const palsHTML = () =>
   pals.length ? `<div class="buddy-pals">${pals.map((u, i) => `<img src="${esc(u)}" alt="" draggable="false" style="animation-delay:${-i * 0.8}s">`).join('')}</div>` : '';
 
+let packUrls = [];
+let packed = {}; // 'characters/kirby.png' → blob URL
+/** 폴더 그림 찾기: 꾸러미에 있으면 그 주소, 아니면 assets/ 폴더에 있는지 확인 */
+async function find(path) {
+  if (packed[path]) return packed[path];
+  const url = `assets/${path}`;
+  return (await probe(url)) ? url : null;
+}
+
 function probe(url) {
   return new Promise((resolve) => {
     const i = new Image();
@@ -37,21 +48,26 @@ function probe(url) {
 
 export async function loadCharacters() {
   const next = {};
+  // 잠근 꾸러미 (열쇠가 있을 때만)
+  for (const u of packUrls) URL.revokeObjectURL(u);
+  packed = Object.fromEntries(Object.entries(await loadPack()).map(([p, b]) => [p, URL.createObjectURL(b)]));
+  packUrls = Object.values(packed);
   // 폴더 이미지
   folderFound = [];
   // 기본 파일(kirby.png)이 있을 때만 상황별 파일을 찾아본다 (없는 파일 요청을 줄이려고)
   await Promise.all(
     FOLDER_NAMES.map(async (name) => {
-      const baseUrl = `assets/characters/${name}.png`;
-      if (!(await probe(baseUrl))) return;
+      const baseUrl = await find(`characters/${name}.png`);
+      if (!baseUrl) return;
       folderFound.push(`${name}.png`);
       next[name] = { base: baseUrl };
       await Promise.all(
         MOODS.map(async (m) => {
           const file = `${name}-${m}.png`;
-          if (await probe(`assets/characters/${file}`)) {
+          const u = await find(`characters/${file}`);
+          if (u) {
             folderFound.push(file);
-            next[name][m] = `assets/characters/${file}`;
+            next[name][m] = u;
           }
         }),
       );
@@ -61,8 +77,8 @@ export async function loadCharacters() {
   const mon = { normal: [], boss: null };
   await Promise.all(
     Object.entries(MONSTER_FILES).map(async ([name, kind]) => {
-      const url = `assets/monsters/${name}.png`;
-      if (!(await probe(url))) return;
+      const url = await find(`monsters/${name}.png`);
+      if (!url) return;
       folderFound.push(`monsters/${name}.png`);
       if (kind === 'boss') mon.boss = url;
       else mon.normal.push(url);
@@ -72,8 +88,8 @@ export async function loadCharacters() {
   const folderPals = [];
   await Promise.all(
     PAL_FILES.map(async (name) => {
-      const url = `assets/characters/${name}.png`;
-      if (await probe(url)) {
+      const url = await find(`characters/${name}.png`);
+      if (url) {
         folderFound.push(`${name}.png`);
         folderPals.push(url);
       }
@@ -117,6 +133,8 @@ export const isImageCharacter = () => {
 };
 
 export const folderStatus = () => folderFound.slice().sort();
+/** 꾸러미에서 푼 그림 장수 */
+export const packCount = () => packUrls.length;
 
 /** 지금 보여줄 캐릭터 이름 목록 */
 function pool() {
