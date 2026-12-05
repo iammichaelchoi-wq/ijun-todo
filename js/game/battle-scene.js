@@ -410,22 +410,34 @@ export function createBattle(Phaser, parent, o) {
         if (n >= 3) aura.start();
         else aura.stop();
         if (n < 2) return;
-        comboText.setText(n >= 3 ? `🔥 ${n} 콤보! 필살 +1` : `${n} 콤보!`);
+        comboText.setText(n >= 3 && n % 3 === 0 ? `💥 ${n} 콤보! 필살기 발사!` : n >= 3 ? `🔥 ${n} 콤보! 공격력 +1` : `${n} 콤보!`);
         comboText.setAlpha(1).setScale(0.4);
         S.tweens.killTweensOf(comboText);
         S.tweens.add({ targets: comboText, scale: 1, duration: 260, ease: 'Back.out' });
         S.tweens.add({ targets: comboText, alpha: 0, delay: 1100, duration: 400 });
       },
       /** 정답 → 공격. 끝나면 resolve */
-      async attack({ dmg, crit, killed }) {
+      async attack({ dmg, crit, killed, special }) {
         const sx = hero.x + hero.displayWidth * 0.3;
         const sy = hero.y - hero.displayHeight * 0.62;
         const tx = mon.x;
         const ty = mon.y - mon.displayHeight * 0.5;
-        // 기 모으기
-        await tween({ targets: hero, scaleX: hero.baseScale * 1.08, scaleY: hero.baseScale * 0.94, duration: 110, yoyo: true });
+        if (special) {
+          // 💥 필살기: 기를 크게 모으고 큰 한 방
+          floatText(hero.x, sy - H * 0.12, '💥 필살기!', { size: L.fs * 1.1, color: '#ffe082', stroke: '#7a2e00' });
+          aura.explode(30, hero.x, hero.y - hero.displayHeight * 0.5);
+          S.cameras.main.flash(160, 255, 236, 160);
+          await tween({ targets: hero, scaleX: hero.baseScale * 1.15, scaleY: hero.baseScale * 0.88, duration: 260, yoyo: true });
+        } else {
+          // 기 모으기
+          await tween({ targets: hero, scaleX: hero.baseScale * 1.08, scaleY: hero.baseScale * 0.94, duration: 110, yoyo: true });
+        }
         o.onShoot?.();
         const p = projectile();
+        if (special) {
+          p.c.setScale(1.8);
+          p.txt.setTint?.(0xfff176);
+        }
         const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(sx, sy), new Phaser.Math.Vector2((sx + tx) / 2, Math.min(sy, ty) - H * 0.22), new Phaser.Math.Vector2(tx, ty));
         const prog = { t: 0 };
         await tween({
@@ -445,22 +457,25 @@ export function createBattle(Phaser, parent, o) {
         S.time.delayedCall(400, () => p.trail.destroy());
         // 맞았다!
         o.onHit?.();
-        if (o.weapon.fx === 'bolt' || crit) lightning(tx, ty);
+        const big = crit || special;
+        if (o.weapon.fx === 'bolt' || big) lightning(tx, ty);
+        if (special) lightning(tx + H * 0.05, ty);
         mon.setTintFill(0xffffff);
-        fire.explode(10 + o.weapon.power * 6 + (crit ? 20 : 0), tx, ty);
-        sparks.explode(6 + (crit ? 12 : 0), tx, ty);
-        ring(tx, ty, wColor, H * (crit ? 0.4 : 0.24));
-        S.cameras.main.shake(crit ? 260 : 160, (crit ? 0.018 : 0.004 + o.weapon.power * 0.0018));
-        if (crit) {
+        fire.explode(10 + o.weapon.power * 6 + (big ? 20 : 0) + (special ? 20 : 0), tx, ty);
+        sparks.explode(6 + (big ? 12 : 0) + (special ? 12 : 0), tx, ty);
+        ring(tx, ty, wColor, H * (big ? 0.4 : 0.24));
+        if (special) ring(tx, ty, 0xffe082, H * 0.55);
+        S.cameras.main.shake(big ? 260 : 160, (big ? 0.018 : 0.004 + o.weapon.power * 0.0018));
+        if (big) {
           S.cameras.main.flash(120, 255, 255, 255);
           S.cameras.main.zoomTo(1.07, 90, 'Sine.out', true);
         }
         api.setHp(st.hp - dmg, st.hpMax);
         st.hp -= dmg;
-        await hitStop(crit ? 150 : 70);
-        if (crit) S.cameras.main.zoomTo(1, 220, 'Sine.inOut', true);
+        await hitStop(big ? 150 : 70);
+        if (big) S.cameras.main.zoomTo(1, 220, 'Sine.inOut', true);
         if (crit) floatText(tx, ty - H * 0.2, '치명타!', { size: L.fs * 0.6, color: '#ffe082', stroke: '#7a2e00' });
-        floatText(tx, ty - H * 0.06, `-${dmg}`, { size: L.fs * (crit ? 1.5 : 1.1), color: crit ? '#fff176' : '#ffffff' });
+        floatText(tx, ty - H * 0.06, `-${dmg}`, { size: L.fs * (big ? 1.5 : 1.1), color: big ? '#fff176' : '#ffffff' });
         if (o.weapon.fx === 'ice') mon.setTint(0x9fe8ff);
         else if (o.weapon.fx === 'fire') mon.setTint(0xffb08a);
         else mon.clearTint();

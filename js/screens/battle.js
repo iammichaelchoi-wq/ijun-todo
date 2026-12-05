@@ -1,5 +1,6 @@
 // 몬스터 대모험 (시험판) — 규칙·보상은 예전 몬스터 게임과 같고, 장면만 Phaser 로 그린다.
-// 연속 정답(콤보) 3번부터 공격력 +1.
+// 연속 정답(콤보) 3번부터 공격력 +1, 3번 연속 맞힐 때마다(3·6·9…) 필살기 한 방 더.
+// 멈춤 방지: 장면 연출(Phaser)이 어떤 이유로 끝나지 않아도(태블릿 그래픽 끊김·오류) 시간 안에 다음 문제로 넘어간다.
 
 import * as store from '../store.js';
 import { mathQuestion } from '../logic/quiz-math.js';
@@ -75,6 +76,31 @@ export default function battle(root, ctx, args) {
   const timeouts = [];
   const later = (fn, ms) => timeouts.push(setTimeout(fn, ms));
   const seen = new Set();
+  /** 연출을 기다리되, 끝나지 않거나 오류가 나도 ms 안에 넘어간다 (게임이 멈추지 않게) */
+  function act(fn, ms = 4000) {
+    let p;
+    try {
+      p = Promise.resolve(fn());
+    } catch (err) {
+      console.error(err);
+      return Promise.resolve();
+    }
+    return Promise.race([p.catch((err) => console.error(err)), new Promise((r) => later(r, ms))]);
+  }
+  /** 몬스터 한 번 때리기 (+ 쓰러지면 다음 몬스터) */
+  async function strike(dmg, crit, special) {
+    const killed = monHp - dmg <= 0;
+    monHp -= dmg;
+    if (killed) kills++;
+    $('.m-left').textContent = MON_COUNT - kills;
+    await act(() => scene.attack({ dmg, crit, killed, special }), special ? 5000 : 4000);
+    if (over) return;
+    if (killed && kills < MON_COUNT) {
+      monIdx = kills;
+      monHp = hpOf(level, monIdx);
+      await act(() => scene.enter(monIdx, monHp, monHp), 6000);
+    }
+  }
 
   function nextQuestion() {
     const share = s.game.englishShare / 100;
@@ -104,7 +130,7 @@ export default function battle(root, ctx, args) {
       <div class="q-prompt"></div>
       <div class="answers"></div>
     </section>
-    <div class="countdown"><div class="cd-stage"><b>✨ 몬스터 대모험 · Lv.${level} ${esc(titleOf(level))}</b><small>몬스터 ${MON_COUNT}마리 · 체력 ${monsterHp(level)} (보스 ${monsterHp(level) * 2})<br>${esc(weapon.name)} 공격력 ${weapon.power}${boosted ? ` + 용기 보너스 ${power - weapon.power}` : ''} → 약 ${hits}번 맞히면 이겨!<br>🔥 연속 3번 맞히면 필살 공격력 +1</small></div><span></span></div>
+    <div class="countdown"><div class="cd-stage"><b>✨ 몬스터 대모험 · Lv.${level} ${esc(titleOf(level))}</b><small>몬스터 ${MON_COUNT}마리 · 체력 ${monsterHp(level)} (보스 ${monsterHp(level) * 2})<br>${esc(weapon.name)} 공격력 ${weapon.power}${boosted ? ` + 용기 보너스 ${power - weapon.power}` : ''} → 약 ${hits}번 맞히면 이겨!<br>🔥 연속 3번 맞히면 공격력 +1 · 💥 필살기 한 방 더!</small></div><span></span></div>
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
@@ -167,36 +193,31 @@ export default function battle(root, ctx, args) {
       sound.play('correct');
       if (q.sayAfter) speak(q.sayAfter);
       const r = rollDamage({ ...weapon, power: power + (combo >= 3 ? 1 : 0) });
-      const killed = monHp - r.dmg <= 0;
-      monHp -= r.dmg;
-      if (killed) kills++;
       $('.sc-ok').textContent = correct;
-      $('.m-left').textContent = MON_COUNT - kills;
-      scene.combo(combo);
-      await scene.attack({ dmg: r.dmg, crit: r.crit, killed });
+      act(() => scene.combo(combo));
+      await strike(r.dmg, r.crit, false);
       if (over) return;
-      if (killed && kills < MON_COUNT) {
-        monIdx = kills;
-        monHp = hpOf(level, monIdx);
-        await scene.enter(monIdx, monHp, monHp);
+      // 💥 3번 연속 맞힐 때마다 필살기 한 방 더
+      if (combo % 3 === 0 && kills < MON_COUNT) {
+        await strike(power + 1, false, true);
         if (over) return;
       }
     } else {
       wrong++;
       combo = 0;
-      scene.combo(0);
+      act(() => scene.combo(0));
       btn.classList.add('wrong');
       sound.play('wrong');
-      await scene.miss(distance());
+      await act(() => scene.miss(distance()));
       await new Promise((r) => later(r, 350));
       if (over) return;
     }
     if (kills >= MON_COUNT) {
-      await scene.win();
+      await act(() => scene.win());
       return finish(true);
     }
     if (wrong > allowed) {
-      await scene.lose();
+      await act(() => scene.lose());
       return finish(false, 'wrong');
     }
     showQuestion();
@@ -210,7 +231,7 @@ export default function battle(root, ctx, args) {
     cancelAnimationFrame(raf);
     stopSpeaking();
     sound.music(null);
-    if (!win && why === 'time') await scene?.lose();
+    if (!win && why === 'time' && scene) await act(() => scene.lose());
     return endGame(ctx, { k, theme: 'monster', win, why, correct, kills, level, retryPath: `battle/${subject}` });
   }
 
