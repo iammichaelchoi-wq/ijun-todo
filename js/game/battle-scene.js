@@ -1,5 +1,6 @@
 // 몬스터 대모험 (시험판) — Phaser 로 그리는 전투 장면
 // 문제·시간·보상은 screens/battle.js 가 맡고, 여기서는 «보이는 것»만 한다.
+// ⚠ 카메라 효과(zoomTo 등)에는 ease 를 글자 말고 함수로 (Phaser.Math.Easing.…). 모르는 글자면 Phaser 안에서 오류 → 화면 멈춤 (v36 에서 고침)
 // 외부 그림 파일 없이 배경·효과를 코드로 그린다 (캐릭터·몬스터는 앱에 넣은 그림, 없으면 토리·이모지).
 
 const FX_COLORS = {
@@ -32,7 +33,8 @@ export function loadImage(src) {
  * @returns Promise<api>
  */
 export function createBattle(Phaser, parent, o) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // 끊김 줄이기: 2배 해상도로 그리면 태블릿에서 폭발 순간 프레임이 크게 떨어진다 → 1.25배까지만 (v36)
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
   const W = Math.round(parent.clientWidth * dpr);
   const H = Math.round(parent.clientHeight * dpr);
   const font = o.font || 'sans-serif';
@@ -47,6 +49,8 @@ export function createBattle(Phaser, parent, o) {
     let layers = [];
     let clouds = [];
     let fire, sparks, dust;
+    let shot, banner; // 미리 만들어 두고 다시 쓰는 것들 (싸우는 중에 새로 만들면 그 순간 끊긴다)
+    const textCache = new Map();
 
     // ───── 텍스처를 코드로 만든다 ─────
     function canvasTex(key, w, h, draw) {
@@ -222,7 +226,7 @@ export function createBattle(Phaser, parent, o) {
         scale: { start: 0.6 * dpr, end: 0 },
         tint: colors,
         blendMode: 'ADD',
-        frequency: 40,
+        frequency: 70,
         emitting: false,
       });
 
@@ -283,6 +287,23 @@ export function createBattle(Phaser, parent, o) {
         emitting: false,
       });
       placeMon();
+
+      shot = projectile();
+      shot.c.setVisible(false);
+      shot.trail.stop();
+      banner = S.add
+        .text(0, H * 0.4, '⚠ 보스 등장! ⚠', { fontFamily: font, fontSize: `${L.fs * 1.2}px`, fontStyle: '900', color: '#ffe082', stroke: '#5a0010', strokeThickness: 10 * dpr })
+        .setOrigin(0.5)
+        .setDepth(8)
+        .setVisible(false);
+      // 글자 그림을 미리 만들어 둔다 (처음 나올 때 끊기지 않게)
+      const warm = [
+        ['💥 필살기!', '#ffe082', '#7a2e00'],
+        ['치명타!', '#ffe082', '#7a2e00'],
+        ['처치!', '#ffe082', '#5a0010'],
+      ];
+      for (let n = 1; n <= 12; n++) warm.push([`-${n}`, '#ffffff', '#3a1d00'], [`-${n}`, '#fff176', '#3a1d00']);
+      warm.forEach(([t, c, k]) => getText(t, c, k));
     }
 
     function setMonTexture(i) {
@@ -328,32 +349,29 @@ export function createBattle(Phaser, parent, o) {
     function tween(cfg) {
       return new Promise((r) => S.tweens.add({ ...cfg, onComplete: r }));
     }
-    function hitStop(ms) {
-      S.tweens.pauseAll();
-      [fire, sparks].forEach((p) => p.pause());
-      return new Promise((r) =>
-        setTimeout(() => {
-          S.tweens.resumeAll();
-          [fire, sparks].forEach((p) => p.resume());
-          r();
-        }, ms),
-      );
+    /** 같은 글자·색이면 만들어 둔 글자를 다시 쓴다 (글자 그림 새로 만들기 = 끊김) */
+    function getText(text, color, stroke) {
+      const key = `${text}|${color}|${stroke}`;
+      let list = textCache.get(key);
+      if (!list) textCache.set(key, (list = []));
+      let tx = list.find((t) => !t.visible);
+      if (!tx) {
+        tx = S.add
+          .text(0, 0, text, { fontFamily: font, fontSize: `${L.fs * 1.5}px`, fontStyle: '900', color, stroke, strokeThickness: 11 * dpr })
+          .setOrigin(0.5)
+          .setDepth(7)
+          .setVisible(false);
+        list.push(tx);
+      }
+      return tx;
     }
     function floatText(x, y, text, opts = {}) {
-      const tx = S.add
-        .text(x, y, text, {
-          fontFamily: font,
-          fontSize: `${opts.size || L.fs}px`,
-          fontStyle: '900',
-          color: opts.color || '#ffffff',
-          stroke: opts.stroke || '#3a1d00',
-          strokeThickness: 8 * dpr,
-        })
-        .setOrigin(0.5)
-        .setDepth(7)
-        .setScale(0.3);
-      S.tweens.add({ targets: tx, scale: 1.25, duration: 140, ease: 'Back.out', yoyo: false, onComplete: () => S.tweens.add({ targets: tx, scale: 1, duration: 120 }) });
-      S.tweens.add({ targets: tx, y: y - H * 0.16, alpha: 0, delay: 500, duration: 600, onComplete: () => tx.destroy() });
+      const k = (opts.size || L.fs) / (L.fs * 1.5);
+      const tx = getText(text, opts.color || '#ffffff', opts.stroke || '#3a1d00');
+      S.tweens.killTweensOf(tx);
+      tx.setPosition(x, y).setAlpha(1).setScale(0.3 * k).setVisible(true);
+      S.tweens.add({ targets: tx, scale: 1.25 * k, duration: 140, ease: 'Back.out', onComplete: () => S.tweens.add({ targets: tx, scale: k, duration: 120 }) });
+      S.tweens.add({ targets: tx, y: y - H * 0.16, alpha: 0, delay: 500, duration: 600, onComplete: () => tx.setVisible(false) });
     }
     function ring(x, y, color, size) {
       const c = S.add.circle(x, y, 10, color, 0).setStrokeStyle(6 * dpr, color, 1).setDepth(4);
@@ -425,7 +443,7 @@ export function createBattle(Phaser, parent, o) {
         if (special) {
           // 💥 필살기: 기를 크게 모으고 큰 한 방
           floatText(hero.x, sy - H * 0.12, '💥 필살기!', { size: L.fs * 1.1, color: '#ffe082', stroke: '#7a2e00' });
-          aura.explode(30, hero.x, hero.y - hero.displayHeight * 0.5);
+          aura.explode(14, hero.x, hero.y - hero.displayHeight * 0.5);
           S.cameras.main.flash(160, 255, 236, 160);
           await tween({ targets: hero, scaleX: hero.baseScale * 1.15, scaleY: hero.baseScale * 0.88, duration: 260, yoyo: true });
         } else {
@@ -433,11 +451,11 @@ export function createBattle(Phaser, parent, o) {
           await tween({ targets: hero, scaleX: hero.baseScale * 1.08, scaleY: hero.baseScale * 0.94, duration: 110, yoyo: true });
         }
         o.onShoot?.();
-        const p = projectile();
-        if (special) {
-          p.c.setScale(1.8);
-          p.txt.setTint?.(0xfff176);
-        }
+        const p = shot;
+        p.c.setPosition(sx, sy).setScale(special ? 1.8 : 1).setVisible(true);
+        if (special) p.txt.setTint(0xfff176);
+        else p.txt.clearTint();
+        p.trail.start();
         const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(sx, sy), new Phaser.Math.Vector2((sx + tx) / 2, Math.min(sy, ty) - H * 0.22), new Phaser.Math.Vector2(tx, ty));
         const prog = { t: 0 };
         await tween({
@@ -452,28 +470,27 @@ export function createBattle(Phaser, parent, o) {
             p.txt.setRotation(Math.atan2(tan.y, tan.x) + (o.weapon.shot === '➶' ? Math.PI / 4 : prog.t * 8));
           },
         });
-        p.c.destroy();
+        p.c.setVisible(false);
         p.trail.stop();
-        S.time.delayedCall(400, () => p.trail.destroy());
         // 맞았다!
         o.onHit?.();
         const big = crit || special;
         if (o.weapon.fx === 'bolt' || big) lightning(tx, ty);
         if (special) lightning(tx + H * 0.05, ty);
         mon.setTintFill(0xffffff);
-        fire.explode(10 + o.weapon.power * 6 + (big ? 20 : 0) + (special ? 20 : 0), tx, ty);
-        sparks.explode(6 + (big ? 12 : 0) + (special ? 12 : 0), tx, ty);
+        fire.explode(Math.min(24, 8 + o.weapon.power * 3) + (big ? 8 : 0) + (special ? 8 : 0), tx, ty);
+        sparks.explode(5 + (big ? 6 : 0) + (special ? 6 : 0), tx, ty);
         ring(tx, ty, wColor, H * (big ? 0.4 : 0.24));
         if (special) ring(tx, ty, 0xffe082, H * 0.55);
         S.cameras.main.shake(big ? 260 : 160, (big ? 0.018 : 0.004 + o.weapon.power * 0.0018));
         if (big) {
           S.cameras.main.flash(120, 255, 255, 255);
-          S.cameras.main.zoomTo(1.07, 90, 'Sine.out', true);
+          S.cameras.main.zoomTo(1.07, 90, Phaser.Math.Easing.Sine.Out, true);
         }
         api.setHp(st.hp - dmg, st.hpMax);
         st.hp -= dmg;
-        await hitStop(big ? 150 : 70);
-        if (big) S.cameras.main.zoomTo(1, 220, 'Sine.inOut', true);
+        await wait(big ? 120 : 60);
+        if (big) S.cameras.main.zoomTo(1, 220, Phaser.Math.Easing.Sine.InOut, true);
         if (crit) floatText(tx, ty - H * 0.2, '치명타!', { size: L.fs * 0.6, color: '#ffe082', stroke: '#7a2e00' });
         floatText(tx, ty - H * 0.06, `-${dmg}`, { size: L.fs * (big ? 1.5 : 1.1), color: big ? '#fff176' : '#ffffff' });
         if (o.weapon.fx === 'ice') mon.setTint(0x9fe8ff);
@@ -487,8 +504,8 @@ export function createBattle(Phaser, parent, o) {
         const x = mon.x;
         const y = mon.y - mon.displayHeight * 0.5;
         mon.setTintFill(0xffffff);
-        sparks.explode(30, x, y);
-        fire.explode(40, x, y);
+        sparks.explode(14, x, y);
+        fire.explode(18, x, y);
         floatText(x, y - H * 0.15, '처치!', { size: L.fs * 0.9, color: '#ffe082', stroke: '#5a0010' });
         hpBox.setVisible(false);
         await tween({ targets: mon, scaleX: mon.baseScale * 1.35, scaleY: mon.baseScale * 0.2, alpha: 0, angle: 15, duration: 380, ease: 'Back.in' });
@@ -501,16 +518,13 @@ export function createBattle(Phaser, parent, o) {
         if (boss) {
           darken.setAlpha(0);
           await tween({ targets: darken, alpha: 0.55, duration: 300 });
-          const banner = S.add
-            .text(W + W * 0.3, H * 0.4, '⚠ 보스 등장! ⚠', { fontFamily: font, fontSize: `${L.fs * 1.2}px`, fontStyle: '900', color: '#ffe082', stroke: '#5a0010', strokeThickness: 10 * dpr })
-            .setOrigin(0.5)
-            .setDepth(8);
+          banner.setPosition(W + W * 0.3, H * 0.4).setVisible(true);
           o.onBoss?.();
           S.cameras.main.shake(700, 0.01);
           await tween({ targets: banner, x: W / 2, duration: 380, ease: 'Back.out' });
           await wait(600);
           await tween({ targets: banner, x: -W * 0.3, duration: 300, ease: 'Back.in' });
-          banner.destroy();
+          banner.setVisible(false);
         }
         setMonTexture(i);
         mon.setAlpha(1).setAngle(0);
